@@ -645,13 +645,13 @@ export function createHarness({ bounds = { x0: -64, x1: 64, z0: -62, z1: 38 }, g
     const sm = (a, b, x) => { const t = Math.min(1, Math.max(0, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
     const frameAt = (cx, cz) => {
       const kd = view.dist / 66; goal.set(cx + FO[0] * kd, 1.5 + heroPos.y * 0.5, cz + FO[1] * kd);
-      if (reachR) { goal.x = THREE.MathUtils.clamp(goal.x, reachR.x0, reachR.x1); goal.z = THREE.MathUtils.clamp(goal.z, reachR.z0, reachR.z1); }   // never past the built world
+      if (reachR && view.window == null) { goal.x = THREE.MathUtils.clamp(goal.x, reachR.x0, reachR.x1); goal.z = THREE.MathUtils.clamp(goal.z, reachR.z0, reachR.z1); }   // never past the built world
       return goal;
     };
     // centre: the window centred on him (a snap: place, walkPath); otherwise it starts from the frame as it is (his first
     // step from the authored overview moves the camera only if he leaves the still zone: no swoop to re-centre him)
     function zoneStep(dt, centre = false) {
-      const p = heroPos, k = view.dist / 10.8;
+      const p = heroPos, k = view.dist / 10.8 * (view.window ?? 1);   // view.window < 1: a tighter window (he stays nearer the middle)
       if (!zoneLive) {
         if (centre) zc.copy(p); else { const kd = view.dist / 66; zc.set(target.x - FO[0] * kd, 0, target.z - FO[1] * kd); }
         zPrev.copy(p); zDir.set(0, 0); walkT = 0; zoneLive = true;
@@ -667,7 +667,11 @@ export function createHarness({ bounds = { x0: -64, x1: 64, z0: -62, z1: 38 }, g
         const nx = vel.x / v, nz = vel.z / v, a = 1 - Math.exp(-dt / 0.35);
         if (zDir.lengthSq() < 0.01) zDir.set(nx, nz); else { zDir.x += (nx - zDir.x) * a; zDir.y += (nz - zDir.y) * a; }
         walkT = (nx * zDir.x + nz * zDir.y) / (zDir.length() || 1) > 0.7 ? walkT + dt : Math.max(0, walkT - 3 * dt);
-      } else walkT = 0;
+      } else {
+        walkT = 0;
+        // view.window set: once he stands still the window eases back round him, so he comes to rest in the middle
+        if (view.window != null && dt > 0) { const a = 1 - Math.exp(-dt / 0.45); zc.x += (p.x - zc.x) * a; zc.z += (p.z - zc.z) * a; oR = (p.x - zc.x) * rx + (p.z - zc.z) * rz; oU = (p.x - zc.x) * ux + (p.z - zc.z) * uz; }
+      }
       const w = sm(ZN.leadAfter[0], ZN.leadAfter[1], walkT - dt * 0.5);
       const fR = dR * oR > 0 ? sm(sR, hR, Math.abs(oR - dR * 0.5)) : 0, fU = dU * oU > 0 ? sm(sU, hU, Math.abs(oU - dU * 0.5)) : 0;
       let mR = dR * Math.max(fR, w), mU = dU * Math.max(fU, w);
@@ -907,7 +911,7 @@ export function createHarness({ bounds = { x0: -64, x1: 64, z0: -62, z1: 38 }, g
         if (AD.slow >= 4 && RS.k > minK + 0.01) { RS.k = Math.max(minK, RS.k * 0.85); AD.last = now; AD.slow = 0; resize(); }
         else if (AD.fast >= 10 && RS.k < 1) { RS.k = Math.min(1, RS.k * 1.12); AD.last = now; AD.fast = 0; resize(); }
       }
-      if (AD.el) { const i = renderer.info; AD.el.textContent = `${AD.fps.toFixed(0)} fps  ${avg.toFixed(1)} ms\n${QY.tier || ''} x${(renderer.getPixelRatio()).toFixed(2)} (scale ${RS.k.toFixed(2)})\ncalls ${i.render.calls}  tris ${(i.render.triangles / 1000).toFixed(0)}k\ntextures ${i.memory.textures}`; }
+      if (AD.el) { const i = renderer.info, si = post.sceneInfo || i.render; AD.el.textContent = `${AD.fps.toFixed(0)} fps  ${avg.toFixed(1)} ms\n${QY.tier || ''} x${(renderer.getPixelRatio()).toFixed(2)} (scale ${RS.k.toFixed(2)})\ncalls ${si.calls}  tris ${(si.triangles / 1000).toFixed(0)}k\ntextures ${i.memory.textures}`; }
     }
     H.renderScale = () => RS.k;
     H.fps = () => AD.fps;

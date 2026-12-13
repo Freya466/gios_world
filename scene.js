@@ -31,6 +31,7 @@ import { createTownLife } from './townlife.js';
 import { SITES, makeRoads, printTown, townGrid, buildTown } from './town.js';
 import { pickQuality, bootDone, stepDown, chooseQuality } from './quality.js';
 import { loadBake, exportBake } from './lib/bake.js';
+import { createGolf } from './golf.js';
 
 // how much this device draws (quality.js), and the pre-drawn prints (lib/bake.js: ?bake records them instead)
 const QY = pickQuality();
@@ -100,7 +101,7 @@ const kd = DIST / 66;
 const H = createHarness({
   quality: QY,
   ground: C.deep, play: true, autoOpen: false,
-  view: { pitch: PITCH0, dist: DIST, yaw: VIEW_YAW, fov: 26, target: [HERO_AT[0] + 0.4 * kd, 1.5, HERO_AT[1] - 4.5 * kd], follow: [0.4, -4.5] },
+  view: { pitch: PITCH0, dist: DIST, yaw: VIEW_YAW, fov: 26, target: [HERO_AT[0], 1.5, HERO_AT[1]], follow: [0, 0], subjectY: 0, window: 0.3 },   // centred on him at every zoom and angle
   bounds: { x0: -200, x1: 200, z0: -112, z1: 104 },
   walkArea: { x0: -194, x1: 194, z0: -100, z1: 100 }, subject: HERO_AT,
   light: { leak: '#8a6634', key: '#ffdcb2', keyIntensity: 3.0, fill: '#f0e2c4' },
@@ -670,6 +671,7 @@ const heroSprite = () => {
   g.userData.mode = 'walk';             // 'walk' or 'cart' (at the wheel of his cart)
   g.userData.buildCart = () => { if (!g.userData.cartReady) { Object.assign(cards, rideCards('cart', ['park', 'driveA', 'driveB'], body, { prefix: 'cart-', seed: 760 })); g.userData.cartReady = true; } };
   g.userData.setHeading = (a) => { heading = a; hasLast = false; };
+  g.userData.swing = () => { g.userData.swingAt = performance.now(); };
   const last = new THREE.Vector3(), _c = new THREE.Vector3();
   let hasLast = false;
   const wrap = (a) => Math.atan2(Math.sin(a), Math.cos(a));
@@ -696,6 +698,8 @@ const heroSprite = () => {
     // the card stands square to the lens (no lean or roll from the harness: the poses carry them)
     hero.group.rotation.y = camA; hero.pivot.rotation.y = 0; g.rotation.set(0, 0, 0);
     const u = phase - Math.floor(phase);
+    const sw = (performance.now() - (g.userData.swingAt || -1e9)) / 700;   // 0 -> 1 over the swing: back, through, hold
+    body.rotation.z = sw < 1 ? (sw < 0.45 ? -0.22 * Math.sin(sw / 0.45 * Math.PI / 2) : sw < 0.6 ? -0.22 + (sw - 0.45) / 0.15 * 0.55 : 0.33 * (1 - (sw - 0.6) / 0.4)) : 0;
     body.position.y = !moving ? 0 : cartOn ? Math.abs(Math.sin(cphase * Math.PI)) * 0.035 : Math.sin(u * Math.PI) * (0.07 + 0.1 * runK) * gaitNow;
   };
   g.userData.state = () => ({ view, heading, shown, phase, gaitNow, sp: H.heroSpeed, mode: g.userData.mode });
@@ -704,8 +708,9 @@ const heroSprite = () => {
 };
 const WALK = 1.35 * 3.6, RUN = 3.0 * 3.6;
 const DRIVE = RUN * 1.15;   // the cart: a little quicker than his run
-H.speedFor = (m) => (LIFE && LIFE.locked() ? 0 : RIDE.on ? m * DRIVE : m < 0.72 ? (m / 0.72) * WALK : WALK + (m - 0.72) / 0.28 * (RUN - WALK));
+H.speedFor = (m) => ((LIFE && LIFE.locked()) || GOLF?.locked() ? 0 : RIDE.on ? m * DRIVE : m < 0.72 ? (m / 0.72) * WALK : WALK + (m - 0.72) / 0.28 * (RUN - WALK));
 const RIDE = { on: false, busy: false, t: 0, step: null, a: 0, m: 0, raw: [0, 0], k: 1 };
+let GOLF = null;   // a round of golf (golf.js)
 let LIFE = null;   // the town's people and his things to do there (townlife.js), made once the UI is up
 
 // ---- 5. placing the world: big things far apart and few, middle things spaced, small things common and close --------
@@ -734,6 +739,7 @@ function scatter(seed, r, inside, { x0 = -RX * 1.25, x1 = RX * 1.25, z0 = -RZ * 
   return out;
 }
 const PARKED = { h: null, solid: null, heading: 0, doll: null }, _cw = new THREE.Vector3();
+const GTREES = [];   // the trees on the course: [x, z, scale] (a golf ball can clip one)
 const KEEP = [];   // landmarks: [x, z, r] nothing small may sit on
 const markKeep = (x, z, r) => KEEP.push([x, z, r]);
 
@@ -751,7 +757,7 @@ function buildWorld() {
   const parked = new THREE.Group(), pCards = rideCards('cart', ['empty'], parked, { seed: 740 });
   const cartH = put(H.popup(null, null, { node: parked, height: 4.2, x: CART_AT[0], z: CART_AT[1], sway: 0, scale: 1.08, yaw: YAW }));
   H.walk.solid(CART_AT[0], CART_AT[1], 2.4); const cartSolid = H.walk.solids[H.walk.solids.length - 1];
-  PARKED.h = cartH; PARKED.solid = cartSolid; PARKED.heading = TEE1.teeDir === undefined ? 0 : Math.atan2(U1[0], U1[1]);
+  PARKED.h = cartH; cartH.noTurn = true; PARKED.solid = cartSolid; PARKED.heading = TEE1.teeDir === undefined ? 0 : Math.atan2(U1[0], U1[1]);
   let pView = 'side', pShown = null;
   H.onStep(() => {
     if (!cartH.group.visible) return;
@@ -779,14 +785,14 @@ function buildWorld() {
   hills.forEach(([x, z], k) => {
     const col = HILL_COLS[k % 3], n = 4, w = 15 + rnd() * 4, hh = 6.5 + rnd() * 2;
     const layers = Array.from({ length: n }, (_, i) => ({ pts: P2.roughen(peak(w * (1 - i * 0.12), hh * (1 - i * 0.2), 0.15 + (i % 2 ? 0.1 : -0.06), k + i), P2.rng(70 + k * 9 + i)), paint: hillPaint(P2.shade(col, -0.12 + i * 0.12), 90 + k * 9 + i), d: i * 0.9, dx: (i - 1.5) * w * 0.06 }));
-    H.stack(x, z, layers, { yaw: YAW, solid: 0 }).forEach(put);
+    H.stack(x, z, layers, { yaw: YAW, solid: 0 }).forEach((h) => { h.stackC = [x, z]; put(h); });
     walk.solid(x, z, w * 0.36); markKeep(x, z, w * 0.6);
   });
   // --- MIDDLE: flags on every green, tee signs and benches at the tees ---
   rnd = P2.rng(71);
   HOLES.forEach((h, i) => {
     const [pts, paint] = flag(i + 1, i % 2 ? C.mustard : C.red);
-    const f = put(H.popup(pts, paint, { x: h.flag[0], z: h.flag[1], yaw: YAW, sway: 0.7, scale: 1 })); void f;
+    h.flagH = put(H.popup(pts, paint, { x: h.flag[0], z: h.flag[1], yaw: YAW, sway: 0.7, scale: 1 }));
     walk.solid(h.flag[0], h.flag[1], 0.3);
     const [sp, spaint] = teeSign(i + 1, h.par);
     const back = h.sign;
@@ -808,7 +814,7 @@ function buildWorld() {
     const v = TREE_KINDS[Math.floor(rnd() * TREE_KINDS.length)];
     const h = H.popup(v.pts, null, { x, z, cross: true, materials: v.mat, scale, sway: 0.8, yaw: YAW + (rnd() < 0.5 ? -1 : 1) * (24 + (rnd() - 0.5) * 16) * Math.PI / 180 });
     h.tall = P2.bbox(v.pts).h * scale;   // its real height (the hinge's size stops at a page-sized card)
-    put(h); TREES.push([x, z]); if (!edge) walk.solid(x, z, 0.5 * scale);
+    put(h); TREES.push([x, z]); if (!edge) { walk.solid(x, z, 0.5 * scale); GTREES.push([x, z, scale]); }
   };
   scatter(83, 10.5, (x, z) => rough(x, z, 3.5) && KEEP.every(([kx, kz, kr]) => Math.hypot(kx - x, kz - z) > kr + 3), { tries: 4 })
     .forEach(([x, z]) => treeAt(x, z, 0.9 + rnd() * 0.3));
@@ -896,6 +902,8 @@ function buildWorld() {
 const HERO = buildWorld();
 const TOWN = buildTown(H, { YAW });   // the home, the bistro and the gym: built a card at a time while he is near
 
+// the world's cards turn with the lens during a round of golf (it looks down each hole from behind him, any way round)
+const WTURN = { a: 0, want: 0 };
 // ---- 6. the pop-up: flat until he comes near and the lens takes it in; folds back down once it leaves ---------------
 const _v = new THREE.Vector3();
 let mapMode = 0, revealT = 0;
@@ -925,11 +933,15 @@ function reveal(force = false) {
   }
 }
 // ---- 7. motion: carts, golfers, critters --------------------------------------------------------------------------
-const camRight = () => [Math.cos(YAW), -Math.sin(YAW)];   // the cards' own right (they face YAW)
+const camRight = () => [Math.cos(YAW + WTURN.a), -Math.sin(YAW + WTURN.a)];   // the cards' own right (they face YAW)
 const moveTo = (m, x, z) => { m.h.group.position.x = x; m.h.group.position.z = z; m.h.x = x; m.h.z = z; };
 const faceWay = (h, dx, dz, sc = 1) => { const [rx, rz] = camRight(), s = dx * rx + dz * rz; if (Math.abs(s) > 1e-3) h.pivot.scale.x = Math.sign(s) * sc; };
 function moveWorld(t, dt) {
+  const hp0 = HERO.group.position, wide = MAP.k > 0;
   for (const m of MOVERS) {
+    // far from him and lying flat, a walker or cart rests (unseen): saves the work while he is elsewhere
+    if (!wide && m.h && m.h.open < 0.5 && Math.hypot(m.h.x - hp0.x, m.h.z - hp0.z) > 70) continue;
+    if (m.paused) continue;
     if (m.type === 'swing') {   // address, slow backswing, quick downswing, follow-through, hold
       m.t += dt; const u = (m.t % 7) / 7;
       const a = u < 0.25 ? 0 : u < 0.5 ? -2.3 * Math.sin((u - 0.25) / 0.25 * Math.PI / 2) : u < 0.56 ? -2.3 + (u - 0.5) / 0.06 * 4.6 : u < 0.8 ? 2.3 : 2.3 * (1 - (u - 0.8) / 0.2);
@@ -1020,7 +1032,12 @@ function mapController(time, dt, { camera, target, post }) {
   camera.fov = fov0.v + (fovMap - fov0.v) * e; camera.updateProjectionMatrix();
   post.o.maxBlur = postBase.maxBlur * (1 - e * 0.85); post.o.hazeAmount = postBase.hazeAmount * (1 - e); post.o.focusBand = postBase.focusBand + e * 0.5;
   post.focus.lerpVectors(target, mLook, e);
-  if (MAP.k === 0 && !MAP.want) { H.setCameraController(null); camera.fov = fov0.v; camera.far = 600; camera.updateProjectionMatrix(); Object.assign(post.o, postBase); mapUI(false); }
+  // the overview is the heaviest frame (every piece up at once): no lens blur once it is wide, and the shadows are
+  // redrawn a few times a second instead of every frame (nothing moves far enough up there to see the difference)
+  post.skipDof = e > 0.9;
+  const sm = H.renderer.shadowMap, slow = e > 0.97 && !TRIP.on;
+  if (slow) { MAP.shT = (MAP.shT || 0) - dt; if (MAP.shT <= 0 || sm.autoUpdate) { MAP.shT = 0.4; sm.needsUpdate = true; } sm.autoUpdate = false; } else sm.autoUpdate = true;
+  if (MAP.k === 0 && !MAP.want) { post.skipDof = false; H.renderer.shadowMap.autoUpdate = true; H.setCameraController(null); camera.fov = fov0.v; camera.far = 600; camera.updateProjectionMatrix(); Object.assign(post.o, postBase); mapUI(false); }
 }
 
 // ---- 10. the page: joystick, map button, sound, start ---------------------------------------------------------------
@@ -1028,7 +1045,7 @@ const music = new MusicBox();
 let soundOn = true, musicStarted = false;
 const startMusic = () => { if (musicStarted || !soundOn) return; musicStarted = true; music.start(); };
 const $ = (id) => document.getElementById(id);
-let stick = [0, 0], keysDown = new Set();
+let stick = [0, 0], keysDown = new Set(), resetStick = () => {};
 function steerNow() {
   let jx = stick[0], jy = stick[1];
   if (keysDown.size) {
@@ -1039,6 +1056,7 @@ function steerNow() {
   const CY = camYaw(), rx = Math.cos(CY), rz = -Math.sin(CY), ux = -Math.sin(CY), uz = -Math.cos(CY);   // screen right / screen up, on the page
   const wx = jx * rx - jy * ux, wz = jx * rz - jy * uz;
   RIDE.raw = [wx, wz];
+  if (GOLF?.locked()) { window.__papercraft?.steer(null); return; }   // aiming a shot: the stick is the swing
   if (RIDE.on || RIDE.busy) return;   // the cart steers itself each step (below); hopping in or out, he waits
   if (LIFE && LIFE.locked()) { if (Math.hypot(wx, wz) > 0.3) LIFE.release(); window.__papercraft?.steer(null); return; }   // seated or on the treadmill: a push gets him up
   window.__papercraft?.steer(Math.hypot(wx, wz) > 0.04 ? wx : null, wz);
@@ -1054,11 +1072,14 @@ addEventListener('pointerdown', startMusic, true);
     const r = base.getBoundingClientRect(), R = r.width / 2, cx = r.left + R, cy = r.top + R;
     let dx = e.clientX - cx, dy = e.clientY - cy; const l = Math.hypot(dx, dy), max = R * 0.62;
     if (l > max) { dx *= max / l; dy *= max / l; }
-    knob.style.transform = `translate(${dx}px, ${dy}px)`; stick = [dx / max, dy / max]; base.classList.toggle('run', Math.hypot(...stick) > 0.74); steerNow();
+    knob.style.transform = `translate(${dx}px, ${dy}px)`; stick = [dx / max, dy / max];
+    if (GOLF?.onStick(stick, true)) { base.classList.remove('run'); return; }   // aiming: the pull is the swing
+    base.classList.toggle('run', Math.hypot(...stick) > 0.74); steerNow();
   };
   base.addEventListener('pointerdown', (e) => { id = e.pointerId; base.setPointerCapture(id); base.classList.add('on'); set(e); e.preventDefault(); });
   base.addEventListener('pointermove', (e) => { if (e.pointerId === id) set(e); });
-  const end = (e) => { if (e.pointerId !== id) return; id = null; knob.style.transform = ''; stick = [0, 0]; base.classList.remove('on', 'run'); steerNow(); };
+  const end = (e) => { if (e.pointerId !== id) return; id = null; const s0 = stick; knob.style.transform = ''; stick = [0, 0]; base.classList.remove('on', 'run'); if (GOLF?.onStick(s0, false)) return; steerNow(); };
+  resetStick = () => { knob.style.transform = ''; stick = [0, 0]; base.classList.remove('run'); };
   base.addEventListener('pointerup', end); base.addEventListener('pointercancel', end);
 }
 function mapUI(on) { document.body.classList.toggle('map', on); $('mapbtn').setAttribute('aria-pressed', on ? 'true' : 'false'); $('mapbtn').title = on ? 'Back to the golfer (M)' : 'Course map (M)'; }
@@ -1100,10 +1121,31 @@ H.onStep((t, dt) => {   // ease the distance (and a touch of pitch: closer looks
   if (Math.abs(want - ZOOM.k) < 1e-4) ZOOM.k = want;
   H.view.dist = DIST * ZOOM.k * RIDE.k;
   // the orbit: a drag swings the lens round him and up or down; zooming out also looks a little steeper
-  H.view.tyaw = VIEW_YAW + ORBIT.yaw;
-  H.view.tpitch = Math.max(24, Math.min(76, PITCH0 + ORBIT.pitch + (Math.min(1.5, ZOOM.k * RIDE.k) - 1) * 14));
+  // a round of golf: the lens behind him, looking down the line of play, a little lower and closer (never below 30 deg);
+  // the world's cards turn to face it. Held still while the swing is pulled.
+  const gy = GOLF?.camYawDeg(), golfing = gy != null;
+  if (golfing) H.view.dist *= 0.82;
+  const yawWant = !golfing ? VIEW_YAW + ORBIT.yaw : GOLF._G.drag ? gy : gy + ORBIT.yaw;
+  H.view.tyaw = H.view.yaw + (((yawWant - H.view.yaw) % 360 + 540) % 360 - 180);   // the short way round
+  H.view.tpitch = Math.max(golfing ? 30 : 24, Math.min(76, (golfing ? 32 : PITCH0) + ORBIT.pitch + (Math.min(1.5, ZOOM.k * RIDE.k) - 1) * 14));
+  WTURN.want = golfing ? THREE.MathUtils.degToRad(GOLF._G.drag ? gy - ORBIT.yaw : gy) - YAW : 0;
+  turnWorld(dt);
   if (stick[0] || stick[1] || keysDown.size) steerNow();   // the stick is screen-relative: follow the lens as it turns
 });
+function turnWorld(dt) {
+  const d = Math.atan2(Math.sin(WTURN.want - WTURN.a), Math.cos(WTURN.want - WTURN.a));
+  if (Math.abs(d) < 1e-4 && WTURN.a === WTURN.applied) return;
+  WTURN.a = Math.abs(d) < 1e-3 ? WTURN.want : WTURN.a + d * (1 - Math.exp(-dt * 3));
+  const a = WTURN.a, c = Math.cos(a), s = Math.sin(a);
+  for (const h of REVEAL) {
+    if (h.noTurn) continue;
+    const g = h.group;
+    if (h.yaw0 === undefined) { h.yaw0 = g.rotation.y; if (h.stackC) h.pos0 = [g.position.x, g.position.z]; }
+    g.rotation.y = h.yaw0 + a;
+    if (h.stackC) { const dx = h.pos0[0] - h.stackC[0], dz = h.pos0[1] - h.stackC[1]; g.position.x = h.stackC[0] + dx * c + dz * s; g.position.z = h.stackC[1] - dx * s + dz * c; }
+  }
+  WTURN.applied = a;
+}
 // ---- orbit: drag on the page (one finger or the mouse) to swing the camera round him, left and right, up and down;
 // double-click (or double-tap) to bring it back
 const ORBIT = { yaw: 0, pitch: 0 };
@@ -1145,7 +1187,7 @@ for (const ev of ['gesturestart', 'gesturechange']) document.addEventListener(ev
 const rideBtn = $('ride'), walk0 = { r: null };
 function cartNear() { const p = window.__papercraft?.heroPos; return !!(p && PARKED.h && PARKED.h.group.visible && Math.hypot(p.x - PARKED.h.x, p.z - PARKED.h.z) < 6); }
 function rideUI() {
-  const can = !RIDE.busy && (RIDE.on || cartNear()) && !(MAP.want || MAP.k > 0) && !(LIFE && LIFE.locked());
+  const can = !RIDE.busy && (RIDE.on || cartNear()) && !(MAP.want || MAP.k > 0) && !(LIFE && LIFE.locked()) && !GOLF?.locked();
   rideBtn.classList.toggle('show', can); rideBtn.textContent = RIDE.on ? 'Hop out' : 'Hop in';
   rideBtn.title = (RIDE.on ? 'Hop out of the cart' : 'Hop in the cart') + ' (E)';
 }
@@ -1153,6 +1195,7 @@ function toggleRide() {
   if (RIDE.busy || (MAP.want || MAP.k > 0)) return;
   if (!RIDE.on && !cartNear()) return;
   if (LIFE && LIFE.locked()) return;
+  if (GOLF?.locked()) return;
   PARKED.doll.userData.buildCart();
   RIDE.busy = true; RIDE.t = 0; RIDE.step = RIDE.on ? 'out' : 'in'; RIDE.m = 0;
   window.__papercraft.steer(null);
@@ -1279,7 +1322,66 @@ LIFE = createTownLife(H, { TOWN, YAW, pickView, chip: $('act'), WALK, RUN,
   steer: (v) => window.__papercraft.steer(v), steerNow,
   busy: () => RIDE.on || RIDE.busy || TRIP.on || !!(MAP.want || MAP.k > 0), mapOn: () => !!(MAP.want || MAP.k > 0), hidden: () => TRIP.on,
   openAt, spotNear, rideShown: () => rideBtn.classList.contains('show') });
+
+// ---- progress kept on this device: best scores, where the cart is parked, where he last stood, sound, zoom, family -----
+const STORE = (() => {
+  const KEY = 'gio.save', TEST = navigator.webdriver && !new URLSearchParams(location.search).has('restore');
+  let data = {}; try { data = JSON.parse(localStorage.getItem(KEY) || '{}') || {}; } catch { data = {}; }
+  if (TEST) data = {};   // an automated test starts fresh every time (and keeps nothing)
+  const write = () => { if (TEST) return; try { localStorage.setItem(KEY, JSON.stringify(data)); } catch { /* private mode: nothing kept */ } };
+  return { get: (k) => data[k], set: (k, v) => { data[k] = v; write(); }, all: () => data, clear: () => { data = {}; try { localStorage.removeItem(KEY); } catch { /* */ } }, write, TEST };
+})();
+
+// ---- golf: a round on any hole, from its tee ----------------------------------------------------------------------
+GOLF = createGolf({ H, THREE, HOLES, $, store: STORE, MOVERS,
+  ob: (x, z) => ovalK(x, z) > 0.985, inLake: (x, z, m = 0) => inLake(x, z, m), onGreen: (x, z) => onGreen(x, z), inBunker: (x, z) => inBunker(x, z),
+  onFairway: (x, z) => nearFeature(x, z, 'fair') < 0, onTee: (x, z) => onTee(x, z, -0.6),
+  treeAt: (x, z) => GTREES.find(([tx, tz, sc]) => Math.hypot(tx - x, tz - z) < 1.1 * sc) || null,
+  setHeading: (a) => PARKED.doll.userData.setHeading(a), swing: () => PARKED.doll.userData.swing(), resetStick: () => resetStick(),
+  camYaw: () => THREE.MathUtils.degToRad(H.view.yaw),
+  busy: () => RIDE.busy || TRIP.on || !!(LIFE && LIFE.locked()), riding: () => RIDE.on, mapK: () => (MAP.want ? Math.max(MAP.k, 0.06) : MAP.k),
+  mapReady: () => !!MAP.want && MAP.k > 0.95 && !TRIP.on, spotNear, travelTo,
+  waveFlag: (i) => { const f = HOLES[i].flagH; if (!f) return; const a0 = f.swayAmp; f.swayAmp = 3.5; setTimeout(() => { f.swayAmp = a0; }, 3200); },
+  onRound: (on) => { if (on) document.body.classList.add('moved'); },
+});
+// the chips above the joystick stack upward in this order, only the ones showing
+const CHIPS = ['ride', 'act', 'golfbtn', 'hitbtn'].map($);
+function stackChips() {
+  let i = 0;
+  for (const c of CHIPS) { const on = c.classList.contains('show'); c.style.bottom = `calc(var(--sb) + ${150 + (on ? i : Math.max(0, i - 1)) * 54}px)`; if (on) i++; }
+}
+// keep: every few seconds, and when the page is hidden or closed
+const SAVE = { t: 0 };
+function saveNow() {
+  if (!H || STORE.TEST) return;
+  const p = window.__papercraft?.heroPos; if (!p) return;
+  const d = STORE.all();
+  if (!TRIP.on && !RIDE.busy) d.hero = { x: +p.x.toFixed(2), z: +p.z.toFixed(2), ride: RIDE.on };
+  if (PARKED.h && !RIDE.on) d.cart = { x: +PARKED.h.x.toFixed(2), z: +PARKED.h.z.toFixed(2), h: +PARKED.heading.toFixed(3) };
+  d.sound = soundOn; d.zoom = ZOOM.i; d.fam = LIFE?.state().fam === 'follow';
+  STORE.write();
+}
+addEventListener('pagehide', saveNow); document.addEventListener('visibilitychange', () => { if (document.hidden) saveNow(); });
+function restore() {
+  const d = STORE.all(), P = window.__papercraft;
+  if (typeof d.zoom === 'number') { ZOOM.i = Math.max(0, Math.min(ZOOMS.length - 1, d.zoom)); zoomBy(0); }
+  if (d.sound === false) { soundOn = false; $('sound').setAttribute('aria-pressed', 'false'); }
+  if (d.cart && PARKED.h) {
+    const { x, z, h } = d.cart; PARKED.heading = h; PARKED.h.x = x; PARKED.h.z = z; PARKED.h.group.position.x = x; PARKED.h.group.position.z = z; PARKED.solid.x = x; PARKED.solid.z = z;
+  }
+  if (d.hero) {
+    const s = openAt(d.hero.x, d.hero.z) ? [d.hero.x, d.hero.z] : spotNear(d.hero.x, d.hero.z);
+    if (s) { PARKED.solid.r = 0; P.place(s[0], s[1]); PARKED.solid.r = 2.4; reveal(true); }
+  }
+  if (d.fam) setTimeout(() => { try { LIFE.bring(); } catch { /* not near home: they stay in */ } }, 1500);
+}
+function resetProgress() { STORE.clear(); location.reload(); }
+$('resetbtn').addEventListener('click', () => { if (confirm('Reset your best scores and saved spots on this device?')) resetProgress(); });
+$('bestbtn').addEventListener('click', () => { $('panel').classList.remove('open'); $('scard').dispatchEvent(new MouseEvent('click')); });
+
 H.onStep((t, dt) => {
+  GOLF.update(dt); stackChips();
+  SAVE.t -= dt; if (SAVE.t <= 0) { SAVE.t = 4; saveNow(); }
   revealT -= dt; if (revealT <= 0 && MAP.k === 0) { revealT = 0.1; reveal(); }
   moveWorld(t, dt);
   TOWN.update(dt, HERO.group.position, (x, z, m) => inLens({ x, z }, m), MAP.want || MAP.k > 0);
@@ -1300,6 +1402,7 @@ H.recordFlap = () => {}; H.recordStep = () => {};
 window.__golf = { nLakes: () => LAKES.length, flatInView: () => REVEAL.filter((h) => h.open < 0.5 && inLens(h, 0)).map((h) => [+h.x.toFixed(1), +h.z.toFixed(1), +Math.hypot(h.x - HERO.group.position.x, h.z - HERO.group.position.z).toFixed(1)]).slice(0, 12), HOLES, LAKES, BUNKERS, REVEAL, audit, road: () => road.pts, roadDbg: () => roadDbg, obsGap, loopD, ovalK, PRACTICE, toggleMap, MAP, HERO, travelTo, RIDE, PARKED, toggleRide, TRIP, ZOOM, zoomBy, spotNear, TOWN, SITES, TG, ORBIT, LIFE, townRoads: () => TOWN_ROADS.map((l) => l.pts), walkField: H.walk, counts: () => ({ reveal: REVEAL.length, up: REVEAL.filter((h) => h.open > 0.5).length }) };
 // the start screen: phones only let a page play sound after a tap, so the first tap both opens the world and starts
 // the music box (an automated browser skips it unless ?tapstart)
+restore();
 document.body.classList.add('loaded');
 {
   const go = () => { document.body.classList.add('ready'); startMusic(); };
@@ -1309,4 +1412,5 @@ document.body.classList.add('loaded');
 // the page hidden (another tab, the phone locked): the music box rests, and starts again when the page is back
 document.addEventListener('visibilitychange', () => { const c = music.ctx; if (!c) return; if (document.hidden) c.suspend(); else if (soundOn) c.resume(); });
 requestAnimationFrame(() => requestAnimationFrame(() => bootDone()));   // the first frames drew: this load worked
+window.__golf.GOLF = GOLF; window.__golf.STORE = STORE; window.__golf.WTURN = WTURN;
 window.__golf.quality = QY; window.__golf.bakeStats = () => BAKED && BAKED.stats;

@@ -1,5 +1,5 @@
 // Gio's World offline cache (written by tools/build-sw.js: do not edit by hand)
-const VERSION = '634dffdace99';
+const VERSION = '2072cc310323';
 const CACHE = 'gios-world-' + VERSION;
 const FILES = [
   "./",
@@ -16,6 +16,7 @@ const FILES = [
   "./bake/sheet9.webp",
   "./buildings-art.js",
   "./family-art.js",
+  "./golf.js",
   "./golfer-art.js",
   "./harness.js",
   "./icons/icon-180.png",

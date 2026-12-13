@@ -9,6 +9,7 @@ Play it at the GitHub Pages address for this repository. On a phone or iPad, tap
 - Drag the page to swing the camera; double-tap to reset. Pinch, the wheel or + / − to zoom.
 - Map (top left): tap a spot, a place's name or the cart pin to go there.
 - ⚙ (top right): picture quality and help.
+- Golf: at any tee, **Play golf**. By the ball, tap **Hit**, pull the joystick back (the ball goes the opposite way; the pull sets the power on the meter) and let go. **End game** (bottom left) stops the round. Best scores, the cart's spot and Gio's last spot are kept on the device; ⚙ → Reset progress clears them.
 
 ## Working on it
 It is a static site: serve the folder with any web server, for example `python3 -m http.server`, and open `http://localhost:8000`.

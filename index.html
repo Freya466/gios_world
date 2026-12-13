@@ -109,6 +109,47 @@
   #loading .start { display: none; }
   body.loaded #loading .wait { display: none; }
   body.loaded #loading .start { display: block; }
+  /* golf */
+  .golfchip { right: max(36px, env(safe-area-inset-right)); bottom: calc(var(--sb) + 150px); border-radius: 24px; padding: 10px 18px; font: italic 16px Georgia, serif; white-space: nowrap;
+              opacity: 0; transform: translateY(8px) scale(.9); pointer-events: none; transition: opacity .3s, transform .3s cubic-bezier(.3, 1.6, .5, 1), bottom .3s; }
+  .golfchip.show { opacity: 1; transform: none; pointer-events: auto; }
+  #hitbtn { min-width: 96px; font-size: 18px; }
+  #hitbtn.on { background: #4f7d6e; color: #fbf4e2; }
+  #ride, #act { transition: opacity .3s, transform .3s cubic-bezier(.3, 1.6, .5, 1), bottom .3s; }
+  #endbtn { left: var(--sl); bottom: var(--sb); border-radius: 24px; padding: 10px 18px; min-height: 44px; font: italic 16px Georgia, serif; display: none; }
+  body.golf #endbtn { display: grid; }
+  body.golf #hint, body.map #endbtn { display: none; }
+  #scard { position: fixed; z-index: 9; top: calc(var(--st) + 6px); left: 50%; transform: translateX(-50%) rotate(-.6deg); border: 0; cursor: pointer; display: none; text-align: center;
+           background: var(--paper); color: var(--ink); font: 16px/1.25 Georgia, serif; padding: 8px 16px; border-radius: 4px; box-shadow: 0 0 0 1.5px var(--edge), 3px 5px 0 -1px var(--shade); }
+  #scard.show { display: block; }
+  #scard small { display: block; font-size: 12px; font-style: italic; opacity: .75; }
+  #stable { position: fixed; z-index: 30; inset: 0; display: none; place-items: center; background: rgba(40, 30, 12, .35); }
+  #stable.open { display: grid; }
+  #stable .card { position: relative; width: min(320px, calc(100% - 32px)); background: var(--paper); border-radius: 6px; padding: 18px 22px; box-shadow: 0 0 0 1.5px var(--edge), 5px 8px 0 -1px var(--shade); transform: rotate(-.6deg); }
+  #stable h2 { margin: 0 0 8px; font-size: 20px; font-style: italic; font-weight: normal; }
+  #stable table { width: 100%; border-collapse: collapse; font-size: 15px; }
+  #stable td, #stable th { padding: 3px 6px; text-align: center; border-bottom: 1px solid rgba(107, 74, 44, .25); }
+  #stable tfoot td { font-weight: bold; border: 0; }
+  #stable p { margin: 8px 0 0; font-size: 12px; opacity: .7; }
+  #stable .x { position: absolute; top: 6px; right: 6px; width: 44px; height: 44px; border: 0; background: none; font: 26px/1 Georgia, serif; color: var(--ink); cursor: pointer; }
+  #power { position: fixed; z-index: 10; right: calc(var(--sr) + 152px); bottom: calc(var(--sb) + 6px); width: 26px; height: 124px; border-radius: 13px; background: var(--paper);
+           box-shadow: 0 0 0 1.5px var(--edge), 3px 5px 0 -1px var(--shade); opacity: 0; transition: opacity .25s; pointer-events: none; }
+  body.aiming #power { opacity: 1; }
+  #power i { position: absolute; left: 5px; right: 5px; top: 5px; bottom: 5px; border-radius: 8px; background: linear-gradient(to top, #5f9447 0%, #a7b552 35%, #e0b54a 62%, #d9783e 82%, #c2402e 100%); clip-path: inset(100% 0 0 0); }
+  #power::before { content: ''; position: absolute; left: 5px; right: 5px; top: 5px; bottom: 5px; border-radius: 8px; background: rgba(107, 74, 44, .12); }
+  #power b { position: absolute; left: 50%; bottom: -20px; transform: translateX(-50%); font: italic 12px Georgia, serif; color: #fbf4e2; text-shadow: 0 1px 2px rgba(40, 30, 10, .75); font-weight: normal; }
+  body.aiming #knob { background: radial-gradient(circle at 40% 35%, #e8f0c8 0 22%, #8fb06a 60%, #5f7f44 100%); box-shadow: 0 0 0 1.5px #3c5a2a, inset 0 2px 0 rgba(255, 255, 230, .7), 2px 5px 0 -1px rgba(30, 50, 10, .35), 3px 8px 10px rgba(30, 40, 10, .3); }
+  #gmsg { position: fixed; z-index: 12; left: 50%; top: 24%; transform: translate(-50%, 8px); padding: 8px 18px; border-radius: 4px; background: var(--paper); color: var(--ink); font: italic 17px Georgia, serif;
+          box-shadow: 0 0 0 1.5px var(--edge), 3px 5px 0 -1px var(--shade); opacity: 0; pointer-events: none; transition: opacity .35s, transform .35s; white-space: nowrap; max-width: calc(100% - 40px); text-overflow: ellipsis; overflow: hidden; }
+  #gmsg.show { opacity: 1; transform: translate(-50%, 0) rotate(-1deg); }
+  #gmsg.big { font-size: 26px; padding: 12px 26px; }
+  #ballpin { position: fixed; z-index: 9; width: 30px; height: 40px; margin: -40px 0 0 -15px; padding: 0; border: 0; background: none; opacity: 0; cursor: pointer; filter: drop-shadow(2px 4px 2px rgba(50, 30, 10, .35)); }
+  #ballpin svg { width: 100%; height: 100%; display: block; }
+  #ballarrow { position: fixed; z-index: 9; width: 40px; height: 40px; opacity: 0; pointer-events: none; transition: opacity .3s; filter: drop-shadow(2px 3px 2px rgba(50, 30, 10, .3)); }
+  #ballarrow svg { width: 100%; height: 100%; display: block; }
+  #panel .row { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 6px; }
+  #panel .row button { min-height: 44px; border: 0; border-radius: 22px; padding: 0 16px; background: #fbf6e8; color: var(--ink); font: italic 15px Georgia, serif; cursor: pointer; box-shadow: 0 0 0 1.5px var(--edge), 2px 3px 0 -1px var(--shade); }
+  @media (max-width: 600px) { #gmsg { top: 31%; white-space: normal; text-align: center; width: max-content; max-width: calc(100% - 150px); font-size: 15px; } #gmsg.big { font-size: 20px; } #scard { top: calc(var(--st) + 74px); font-size: 14px; } #power { right: calc(var(--sr) + 136px); } }
   @media (max-height: 460px) { #title small { display: none; } #zin { top: calc(var(--st) + 74px); left: calc(var(--sl) + 10px); } #zout { top: calc(var(--st) + 122px); } #hint { display: none; } }
   @media (max-width: 600px) { #title { font-size: 16px; } #title small { font-size: 12px; } #stick { width: 116px; height: 116px; } #hint { font-size: 13px; max-width: calc(100% - 170px); } #title { left: calc(var(--sl) + 74px); } }
   @media (prefers-reduced-motion: reduce) { .chip, #knob, #stick, #hint, #loading { transition: none; } }
@@ -131,6 +172,7 @@
   <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9 H8 L13 5 V19 L8 15 H4 Z" fill="#3b2a1a"/><path class="wave" d="M16 8.5 Q18.6 12 16 15.5 M18.6 6 Q22.6 12 18.6 18" fill="none" stroke="#3b2a1a" stroke-width="1.8" stroke-linecap="round"/><path class="mute" d="M16.5 9 L21.5 15 M21.5 9 L16.5 15" stroke="#3b2a1a" stroke-width="1.8" stroke-linecap="round"/></svg>
 </button>
 <div id="hint">Drag the joystick to walk · drag the page to look around · ⚙ for help</div>
+
 <button class="chip" id="ride" type="button" title="Hop in the cart (E)">Hop in</button>
 <button class="chip" id="act" type="button" title="">Bring family</button>
 <div id="stick" role="application" aria-label="Joystick: drag to walk, push to the rim to run"><i class="l"></i><i class="r"></i><div id="knob"></div></div>
@@ -151,9 +193,13 @@
       <li>Drag the joystick to walk; push it to the rim to run. On a keyboard: WASD or arrows, Shift to run.</li>
       <li>Drag the page to swing the camera round him and up or down; double-tap to reset. Pinch or + / − to zoom.</li>
       <li>Near the cart, <i>Hop in</i> to drive it.</li>
+      <li>Golf: at any tee, <i>Play golf</i>. By the ball, tap <i>Hit</i>, then pull the joystick back (the ball goes the other way, the pull sets the power) and let go. The map shows where the ball lies.</li>
       <li>Open the map (top left) and tap a spot, a place's name or the cart pin to go there.</li>
       <li>Roads lead to the home, Bistro 9 and Mr.Tree's Studio. At home, <i>Bring family</i>. At the bistro, tap the waiter for a steak or the kitchen window for steam. At the gym, run on the free treadmill.</li>
     </ul>
+    <h3>Your progress</h3>
+    <p>Best scores, where the cart is parked and where Gio last stood are kept on this device.</p>
+    <div class="row"><button type="button" id="bestbtn">Best scores</button><button type="button" id="resetbtn">Reset progress</button></div>
     <h3>Play it like an app</h3>
     <p>On iPhone or iPad: tap Share, then <i>Add to Home Screen</i>. On Android: the browser menu, then <i>Install app</i>. It then opens full screen and works offline.</p>
   </div>
