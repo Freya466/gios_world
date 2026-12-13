@@ -1,0 +1,172 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<meta name="theme-color" content="#8a9870">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Gio's World">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="icons/icon-180.png">
+<title>Gio's World</title>
+<meta name="claude:search" content="An interactive 3D pop-up papercraft golf course. Steer a paper golfer carrying his bag of clubs around an oval course with a joystick; trees, flags, hills, golfers, carts, flowers and animals fold up from the printed paper ground as he walks near. A map button pulls back to show the whole course, with a wooden music box soundtrack. A walking game or diorama in a handmade paper craft style.">
+<link rel="icon" href="icons/icon-192.png">
+<style>
+  :root { --sl: max(16px, env(safe-area-inset-left)); --sr: max(16px, env(safe-area-inset-right)); --st: max(16px, env(safe-area-inset-top)); --sb: max(18px, env(safe-area-inset-bottom)); --paper: #f3ead3; --ink: #3b2a1a; --edge: #6b4a2c; --shade: rgba(60, 40, 14, 0.32); --accent: #c2563a; }
+  html, body { margin: 0; height: 100%; overflow: hidden; overscroll-behavior: none; touch-action: none; -webkit-touch-callout: none; -webkit-text-size-adjust: 100%; background: #8a9870; -webkit-user-select: none; user-select: none; -webkit-tap-highlight-color: transparent; }
+  body { position: fixed; inset: 0; height: 100dvh; }
+  canvas { display: block; touch-action: none; }
+  body { font: 15px/1.3 Georgia, 'Times New Roman', serif; color: var(--ink); }
+  .chip { position: fixed; z-index: 10; background: var(--paper); border: 0; border-radius: 50%; color: var(--ink);
+          box-shadow: 0 0 0 1.5px var(--edge), inset 0 2px 0 rgba(255, 252, 240, 0.9), 3px 5px 0 -1px var(--shade), 5px 9px 14px rgba(50, 34, 10, 0.25);
+          display: grid; place-items: center; cursor: pointer; transition: transform .25s cubic-bezier(.3, 1.6, .5, 1); }
+  .chip:hover { transform: translateY(-2px) rotate(-2deg); }
+  .chip:active { transform: translateY(1px); }
+  .chip:focus-visible { outline: 3px solid var(--accent); outline-offset: 3px; }
+  #mapbtn { top: var(--st); left: var(--sl); width: 64px; height: 64px; }
+  #mapbtn svg { width: 38px; height: 38px; }
+  #mapbtn .back { display: none; }
+  body.map #mapbtn .fold { display: none; }
+  body.map #mapbtn .back { display: block; }
+  #sound { top: var(--st); right: var(--sr); width: 48px; height: 48px; }
+  #sound svg { width: 24px; height: 24px; }
+  #sound[aria-pressed="false"] .wave { display: none; }
+  #sound[aria-pressed="true"] .mute { display: none; }
+  .zoom { left: calc(var(--sl) + 10px); width: 44px; height: 44px; font: 700 24px/1 Georgia, serif; color: var(--ink); padding: 0; transition: transform .25s cubic-bezier(.3, 1.6, .5, 1), opacity .4s; }
+  #zin { top: calc(var(--st) + 80px); }
+  #zout { top: calc(var(--st) + 132px); }
+  .zoom:disabled { opacity: .4; cursor: default; }
+  body.map .zoom { opacity: 0; pointer-events: none; }
+  #goal { position: fixed; z-index: 8; width: 30px; height: 40px; margin: -40px 0 0 -15px; pointer-events: none; opacity: 0; filter: drop-shadow(2px 4px 2px rgba(50, 30, 10, .35)); }
+  body.map canvas { cursor: crosshair; }
+  #cartpin { position: fixed; z-index: 9; width: 34px; height: 44px; margin: -44px 0 0 -17px; padding: 0; border: 0; background: none; cursor: pointer; opacity: 0; pointer-events: none; filter: drop-shadow(2px 4px 2px rgba(50, 30, 10, .35)); }
+  #cartpin svg { width: 100%; height: 100%; display: block; }
+  body.map #cartpin { pointer-events: auto; }
+  .place { position: fixed; z-index: 9; border-radius: 16px; padding: 6px 12px; font: italic 14px Georgia, serif; white-space: nowrap; transform: translate(-50%, -100%); opacity: 0; pointer-events: none; transition: none; }
+  .place:hover { transform: translate(-50%, -100%) translateY(-2px) rotate(-2deg); }
+  body.map .place { pointer-events: auto; }
+  #ride { right: max(36px, env(safe-area-inset-right)); bottom: calc(max(22px, env(safe-area-inset-bottom)) + 150px); border-radius: 24px; padding: 10px 18px; font: italic 16px Georgia, serif;
+          opacity: 0; transform: translateY(8px) scale(.9); pointer-events: none; transition: opacity .3s, transform .3s cubic-bezier(.3, 1.6, .5, 1); }
+  #ride.show { opacity: 1; transform: none; pointer-events: auto; }
+  body.map #ride { opacity: 0; pointer-events: none; }
+  #act { right: max(36px, env(safe-area-inset-right)); bottom: calc(max(22px, env(safe-area-inset-bottom)) + 150px); border-radius: 24px; padding: 10px 18px; font: italic 16px Georgia, serif; white-space: nowrap;
+         opacity: 0; transform: translateY(8px) scale(.9); pointer-events: none; transition: opacity .3s, transform .3s cubic-bezier(.3, 1.6, .5, 1), bottom .3s; }
+  #act.up { bottom: calc(max(22px, env(safe-area-inset-bottom)) + 204px); }
+  #act.show { opacity: 1; transform: none; pointer-events: auto; }
+  body.map #act { opacity: 0; pointer-events: none; }
+  #title { position: fixed; z-index: 9; top: calc(var(--st) + 8px); left: calc(var(--sl) + 78px); font-style: italic; font-size: 19px; color: #fbf4e2;
+           text-shadow: 0 1px 2px rgba(40, 30, 10, 0.7); pointer-events: none; letter-spacing: .01em; }
+  #title small { display: block; font-size: 13px; opacity: .9; margin-top: 2px; }
+  body.map #title small::after { content: ' · map · tap a spot to go there'; }
+  /* the joystick: a paper disc with a raised knob */
+  #stick { position: fixed; z-index: 10; right: max(22px, env(safe-area-inset-right)); bottom: max(22px, env(safe-area-inset-bottom)); width: 132px; height: 132px; border-radius: 50%;
+           background: radial-gradient(circle at 50% 50%, rgba(255, 250, 235, .0) 0 38%, rgba(107, 74, 44, .12) 39% 41%, rgba(255, 250, 235, 0) 42%), var(--paper);
+           box-shadow: 0 0 0 1.5px var(--edge), inset 0 3px 0 rgba(255, 252, 240, .9), inset 0 -6px 10px rgba(90, 60, 20, .16), 4px 7px 0 -1px var(--shade), 6px 12px 18px rgba(50, 34, 10, .28);
+           touch-action: none; cursor: grab; transition: opacity .4s, transform .4s; }
+  #stick::before, #stick::after { content: ''; position: absolute; left: 50%; top: 50%; width: 0; height: 0; border: 7px solid transparent; opacity: .55; }
+  #stick::before { border-bottom-color: var(--edge); transform: translate(-50%, -64px); }
+  #stick::after { border-top-color: var(--edge); transform: translate(-50%, 50px); }
+  #stick i { position: absolute; top: 50%; width: 0; height: 0; border: 7px solid transparent; opacity: .55; }
+  #stick i.l { left: 8px; border-right-color: var(--edge); transform: translateY(-50%); }
+  #stick i.r { right: 8px; border-left-color: var(--edge); transform: translateY(-50%); }
+  #knob { position: absolute; left: 50%; top: 50%; width: 58px; height: 58px; margin: -29px 0 0 -29px; border-radius: 50%; pointer-events: none;
+          background: radial-gradient(circle at 40% 35%, #f7c9a0 0 22%, #d9845f 60%, #b5583c 100%);
+          box-shadow: 0 0 0 1.5px #6b2e1c, inset 0 2px 0 rgba(255, 236, 214, .7), 2px 5px 0 -1px rgba(60, 30, 10, .35), 3px 8px 10px rgba(50, 30, 10, .3); transition: transform .18s cubic-bezier(.3, 1.6, .5, 1); }
+  #knob::after { content: ''; position: absolute; inset: 17px; border-radius: 50%; background: repeating-radial-gradient(circle, rgba(255, 240, 220, .55) 0 2px, transparent 2px 5px); }
+  #stick.on #knob { transition: none; }
+  #stick.run #knob { box-shadow: 0 0 0 1.5px #6b2e1c, 0 0 0 6px rgba(214, 164, 69, .45), inset 0 2px 0 rgba(255, 236, 214, .7), 2px 5px 0 -1px rgba(60, 30, 10, .35); }
+  body.map #stick { opacity: .25; transform: scale(.9); pointer-events: none; }
+  #hint { position: fixed; z-index: 9; left: var(--sl); bottom: var(--sb); max-width: calc(100% - 190px); font-style: italic; font-size: 14px; color: #fbf4e2;
+          text-shadow: 0 1px 2px rgba(40, 30, 10, .75); pointer-events: none; transition: opacity 1s; }
+  body.moved #hint { opacity: 0; }
+  #pin { position: fixed; z-index: 8; width: 30px; height: 40px; margin: -40px 0 0 -15px; pointer-events: none; opacity: 0; filter: drop-shadow(2px 4px 2px rgba(50, 30, 10, .35)); }
+  #loading { position: fixed; inset: 0; z-index: 20; display: grid; place-items: center; background: #8a9870; color: #fbf4e2; font-style: italic; font-size: 20px; transition: opacity .8s; }
+  #loading span { background: var(--paper); color: var(--ink); padding: 14px 24px; border-radius: 4px; box-shadow: 0 0 0 1.5px var(--edge), 4px 6px 0 -1px var(--shade); transform: rotate(-1.5deg); }
+  body.ready #loading { opacity: 0; pointer-events: none; }
+  #gear { top: var(--st); right: calc(var(--sr) + 58px); width: 48px; height: 48px; }
+  #gear svg { width: 26px; height: 26px; }
+  body.map #gear { opacity: 0; pointer-events: none; }
+  #panel { position: fixed; z-index: 30; inset: 0; display: none; place-items: center; background: rgba(40, 30, 12, .35); padding: var(--st) var(--sr) var(--sb) var(--sl); }
+  #panel.open { display: grid; }
+  #panel .card { position: relative; width: min(420px, 100%); max-height: calc(100dvh - 40px); overflow: auto; overscroll-behavior: contain; touch-action: pan-y; box-sizing: border-box;
+                 background: var(--paper); border-radius: 6px; padding: 20px 22px 18px; box-shadow: 0 0 0 1.5px var(--edge), 5px 8px 0 -1px var(--shade), 8px 16px 30px rgba(40, 26, 8, .35); transform: rotate(-.6deg); }
+  #panel h2 { margin: 0 0 10px; font-size: 21px; font-style: italic; font-weight: normal; }
+  #panel h3 { margin: 16px 0 6px; font-size: 15px; font-weight: bold; }
+  #panel ul { margin: 0; padding-left: 18px; font-size: 14px; line-height: 1.45; }
+  #panel p { margin: 6px 0 0; font-size: 13px; opacity: .8; }
+  #panel .seg { display: flex; gap: 6px; flex-wrap: wrap; }
+  #panel .seg button { min-height: 44px; flex: 1 1 0; min-width: 64px; border: 0; border-radius: 22px; background: #fbf6e8; color: var(--ink); font: italic 15px Georgia, serif; cursor: pointer;
+                       box-shadow: 0 0 0 1.5px var(--edge), 2px 3px 0 -1px var(--shade); }
+  #panel .seg button[aria-pressed="true"] { background: #4f7d6e; color: #fbf4e2; }
+  #panel .x { position: absolute; top: 10px; right: 10px; width: 44px; height: 44px; border: 0; background: none; font: 28px/1 Georgia, serif; color: var(--ink); cursor: pointer; }
+  #loading button { font: italic 22px Georgia, serif; background: var(--paper); color: var(--ink); border: 0; padding: 16px 30px; min-height: 56px; border-radius: 30px; cursor: pointer;
+                    box-shadow: 0 0 0 1.5px var(--edge), inset 0 2px 0 rgba(255, 252, 240, .9), 4px 6px 0 -1px var(--shade), 6px 12px 18px rgba(50, 34, 10, .28); transform: rotate(-1.5deg); }
+  #loading .lt { display: grid; justify-items: center; gap: 22px; }
+  #loading h1 { margin: 0; font-weight: normal; font-style: italic; font-size: 40px; color: #fbf4e2; text-shadow: 0 2px 3px rgba(40, 30, 10, .5); }
+  #loading button:focus-visible, #loading button:focus { outline: 3px solid var(--accent); outline-offset: 4px; }
+  #loading .start { display: none; }
+  body.loaded #loading .wait { display: none; }
+  body.loaded #loading .start { display: block; }
+  @media (max-height: 460px) { #title small { display: none; } #zin { top: calc(var(--st) + 74px); left: calc(var(--sl) + 10px); } #zout { top: calc(var(--st) + 122px); } #hint { display: none; } }
+  @media (max-width: 600px) { #title { font-size: 16px; } #title small { font-size: 12px; } #stick { width: 116px; height: 116px; } #hint { font-size: 13px; max-width: calc(100% - 170px); } #title { left: calc(var(--sl) + 74px); } }
+  @media (prefers-reduced-motion: reduce) { .chip, #knob, #stick, #hint, #loading { transition: none; } }
+</style>
+<script type="importmap">{ "imports": { "three": "./lib/three/three.module.min.js", "papercraft/": "./" } }</script>
+</head>
+<body>
+<div id="loading"><div class="lt"><h1>Gio's World</h1><span class="wait">Unfolding the course…</span><button class="start" id="startbtn" type="button">Tap to start ♪</button></div></div>
+<button class="chip" id="mapbtn" type="button" aria-pressed="false" title="Course map (M)" aria-label="Course map">
+  <svg class="fold" viewBox="0 0 40 40" aria-hidden="true"><path d="M5 9 L14 5 L26 9 L35 5 L35 31 L26 35 L14 31 L5 35 Z" fill="#cdd5a6" stroke="#5a3e24" stroke-width="1.6" stroke-linejoin="round"/><path d="M14 5 L14 31 M26 9 L26 35" stroke="#5a3e24" stroke-width="1.2" opacity=".7"/><path d="M8 26 C12 20, 18 24, 21 17 S 30 12, 32 9" fill="none" stroke="#f3ead3" stroke-width="2.4" stroke-linecap="round"/><ellipse cx="11" cy="14" rx="3.4" ry="2.4" fill="#8fada3"/><ellipse cx="29" cy="25" rx="3" ry="2" fill="#e2d1a0"/><path d="M30 8 V15" stroke="#3b2a1a" stroke-width="1.3"/><path d="M30 8 L34.5 9.6 L30 11.2 Z" fill="#c2563a"/></svg>
+  <svg class="back" viewBox="0 0 40 40" aria-hidden="true"><circle cx="20" cy="11" r="4.2" fill="#f1d6b4" stroke="#5a3e24" stroke-width="1.4"/><path d="M15.5 9.2 Q20 4.6 24.5 9.2 Z" fill="#b98a4a" stroke="#5a3e24" stroke-width="1.2"/><path d="M14 31 L15 18 Q20 15 25 18 L26 31 Z" fill="#34486a" stroke="#5a3e24" stroke-width="1.4" stroke-linejoin="round"/><path d="M26 30 L29 14" stroke="#8a3a2e" stroke-width="4" stroke-linecap="round"/><circle cx="29.5" cy="12.5" r="2" fill="#d6a445"/></svg>
+</button>
+<button class="chip zoom" id="zin" type="button" title="Zoom in (+)" aria-label="Zoom in">+</button>
+<button class="chip zoom" id="zout" type="button" title="Zoom out (−)" aria-label="Zoom out">−</button>
+<div id="title">Gio's World<small>a paper pop-up experience</small></div>
+<button class="chip" id="gear" type="button" title="Settings and help" aria-label="Settings and help" aria-haspopup="dialog">
+  <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M10.3 2.5h3.4l.5 2.6 1.7.8 2.2-1.5 2.4 2.4-1.5 2.2.8 1.7 2.6.5v3.4l-2.6.5-.8 1.7 1.5 2.2-2.4 2.4-2.2-1.5-1.7.8-.5 2.6h-3.4l-.5-2.6-1.7-.8-2.2 1.5-2.4-2.4 1.5-2.2-.8-1.7-2.6-.5v-3.4l2.6-.5.8-1.7-1.5-2.2 2.4-2.4 2.2 1.5 1.7-.8z" fill="#e2d1a0" stroke="#3b2a1a" stroke-width="1.4" stroke-linejoin="round"/><circle cx="12" cy="12" r="3.4" fill="#f3ead3" stroke="#3b2a1a" stroke-width="1.4"/></svg>
+</button>
+<button class="chip" id="sound" type="button" aria-pressed="true" title="Music box on / off" aria-label="Music">
+  <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9 H8 L13 5 V19 L8 15 H4 Z" fill="#3b2a1a"/><path class="wave" d="M16 8.5 Q18.6 12 16 15.5 M18.6 6 Q22.6 12 18.6 18" fill="none" stroke="#3b2a1a" stroke-width="1.8" stroke-linecap="round"/><path class="mute" d="M16.5 9 L21.5 15 M21.5 9 L16.5 15" stroke="#3b2a1a" stroke-width="1.8" stroke-linecap="round"/></svg>
+</button>
+<div id="hint">Drag the joystick to walk · drag the page to look around · ⚙ for help</div>
+<button class="chip" id="ride" type="button" title="Hop in the cart (E)">Hop in</button>
+<button class="chip" id="act" type="button" title="">Bring family</button>
+<div id="stick" role="application" aria-label="Joystick: drag to walk, push to the rim to run"><i class="l"></i><i class="r"></i><div id="knob"></div></div>
+<svg id="pin" viewBox="0 0 30 40" aria-hidden="true"><path d="M15 39 C15 39 3 23 3 14 A12 12 0 0 1 27 14 C27 23 15 39 15 39 Z" fill="#c2563a" stroke="#5a2414" stroke-width="1.6"/><circle cx="15" cy="14" r="5" fill="#f3ead3"/></svg>
+<button id="cartpin" type="button" aria-label="The golf cart on the map" title="The cart: tap to go to it"><svg viewBox="0 0 34 44" aria-hidden="true"><path d="M17 43 C17 43 2 26 2 16 A15 15 0 0 1 32 16 C32 26 17 43 17 43 Z" fill="#4f7d6e" stroke="#24413a" stroke-width="1.6"/><circle cx="17" cy="16" r="11" fill="#f3ead3"/><path d="M8.5 11.2 H25.5" stroke="#4f7d6e" stroke-width="2.4" stroke-linecap="round"/><path d="M10 11.5 V17 M24 11.5 V17" stroke="#3b2a1a" stroke-width="1.2"/><rect x="8.5" y="16" width="17" height="4.4" rx="1.6" fill="#e9dcc0" stroke="#3b2a1a" stroke-width="1.1"/><circle cx="12" cy="21.4" r="2" fill="#3b2a1a"/><circle cx="22" cy="21.4" r="2" fill="#3b2a1a"/></svg></button>
+<svg id="goal" viewBox="0 0 30 40" aria-hidden="true"><path d="M15 39 C15 39 3 23 3 14 A12 12 0 0 1 27 14 C27 23 15 39 15 39 Z" fill="#26375e" stroke="#141c30" stroke-width="1.6"/><circle cx="15" cy="14" r="5" fill="#f3ead3"/></svg>
+<div id="panel" role="dialog" aria-modal="true" aria-labelledby="ptitle">
+  <div class="card">
+    <button class="x" id="pclose" type="button" aria-label="Close">×</button>
+    <h2 id="ptitle">Settings &amp; help</h2>
+    <h3>Picture quality</h3>
+    <div class="seg" id="qseg">
+      <button type="button" data-q="auto">Auto</button><button type="button" data-q="high">High</button><button type="button" data-q="medium">Medium</button><button type="button" data-q="low">Low</button>
+    </div>
+    <p id="qnote"></p>
+    <h3>How to play</h3>
+    <ul>
+      <li>Drag the joystick to walk; push it to the rim to run. On a keyboard: WASD or arrows, Shift to run.</li>
+      <li>Drag the page to swing the camera round him and up or down; double-tap to reset. Pinch or + / − to zoom.</li>
+      <li>Near the cart, <i>Hop in</i> to drive it.</li>
+      <li>Open the map (top left) and tap a spot, a place's name or the cart pin to go there.</li>
+      <li>Roads lead to the home, Bistro 9 and Mr.Tree's Studio. At home, <i>Bring family</i>. At the bistro, tap the waiter for a steak or the kitchen window for steam. At the gym, run on the free treadmill.</li>
+    </ul>
+    <h3>Play it like an app</h3>
+    <p>On iPhone or iPad: tap Share, then <i>Add to Home Screen</i>. On Android: the browser menu, then <i>Install app</i>. It then opens full screen and works offline.</p>
+  </div>
+</div>
+<script type="module" src="./scene.js"></script>
+<script>
+  // hide the hint once he has walked a little
+  addEventListener('pointerdown', (e) => { if (e.target.closest && e.target.closest('#stick')) setTimeout(() => document.body.classList.add('moved'), 4000); });
+  addEventListener('keydown', () => setTimeout(() => document.body.classList.add('moved'), 4000));
+  // installed as an app (or opened again offline): keep the game's files on the device. Not inside a frame (a preview)
+  // and not in an automated test browser.
+  if ('serviceWorker' in navigator && window.top === window && !navigator.webdriver && (location.protocol === 'https:' || location.hostname === 'localhost'))
+    addEventListener('load', () => navigator.serviceWorker.register('./sw.js').catch(() => {}));
+</script>
+</body>
+</html>
