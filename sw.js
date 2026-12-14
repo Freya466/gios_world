@@ -1,5 +1,5 @@
 // Gio's World offline cache (written by tools/build-sw.js: do not edit by hand)
-const VERSION = 'b868653edb7f';
+const VERSION = 'b9ace87daf48';
 const CACHE = 'gios-world-' + VERSION;
 const FILES = [
   "./",

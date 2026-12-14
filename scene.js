@@ -1407,6 +1407,11 @@ $('bestbtn').addEventListener('click', () => { $('panel').classList.remove('open
 
 H.onStep((t, dt) => {
   GOLF.update(dt); stackChips(); DN.update(dt);
+  { // the tune follows him: each building's own once he is in its garden, the course's waltz everywhere else
+    const hp = HERO.group.position; let place = 'course';
+    for (const st of TOWN.sites) { const [a, b, c, d] = st.lawn; if (hp.x > a && hp.x < c && hp.z > b && hp.z < d) { place = st.key; break; } }
+    music.setPlace(place);
+  }
   SAVE.t -= dt; if (SAVE.t <= 0) { SAVE.t = 4; saveNow(); }
   revealT -= dt; if (revealT <= 0 && MAP.k === 0) { revealT = 0.1; reveal(); }
   moveWorld(t, dt);
@@ -1425,7 +1430,7 @@ P2.bakeStartupDone();   // from here on a print is pre-drawn only by its own key
 H.renderer.domElement.addEventListener('webglcontextlost', (e) => { e.preventDefault(); if (QY.tier !== 'low' && !BAKING) { stepDown(QY.tier); setTimeout(() => location.reload(), 200); } });
 if (BAKING) window.__bake = { all: () => { PARKED.doll.userData.buildCart(); TOWN.flush(); }, export: (o) => exportBake(BAKED, o), kept: () => BAKED.kept.size, clashes: () => [...BAKED.clash] };
 H.recordFlap = () => {}; H.recordStep = () => {};
-window.__golf = { DN: () => DN, nLakes: () => LAKES.length, flatInView: () => REVEAL.filter((h) => h.open < 0.5 && inLens(h, 0)).map((h) => [+h.x.toFixed(1), +h.z.toFixed(1), +Math.hypot(h.x - HERO.group.position.x, h.z - HERO.group.position.z).toFixed(1)]).slice(0, 12), HOLES, LAKES, BUNKERS, REVEAL, audit, road: () => road.pts, roadDbg: () => roadDbg, obsGap, loopD, ovalK, PRACTICE, toggleMap, MAP, HERO, travelTo, RIDE, PARKED, toggleRide, TRIP, ZOOM, zoomBy, spotNear, TOWN, SITES, TG, ORBIT, LIFE, townRoads: () => TOWN_ROADS.map((l) => l.pts), walkField: H.walk, counts: () => ({ reveal: REVEAL.length, up: REVEAL.filter((h) => h.open > 0.5).length }) };
+window.__golf = { DN: () => DN, music: () => music, nLakes: () => LAKES.length, flatInView: () => REVEAL.filter((h) => h.open < 0.5 && inLens(h, 0)).map((h) => [+h.x.toFixed(1), +h.z.toFixed(1), +Math.hypot(h.x - HERO.group.position.x, h.z - HERO.group.position.z).toFixed(1)]).slice(0, 12), HOLES, LAKES, BUNKERS, REVEAL, audit, road: () => road.pts, roadDbg: () => roadDbg, obsGap, loopD, ovalK, PRACTICE, toggleMap, MAP, HERO, travelTo, RIDE, PARKED, toggleRide, TRIP, ZOOM, zoomBy, spotNear, TOWN, SITES, TG, ORBIT, LIFE, townRoads: () => TOWN_ROADS.map((l) => l.pts), walkField: H.walk, counts: () => ({ reveal: REVEAL.length, up: REVEAL.filter((h) => h.open > 0.5).length }) };
 // the start screen: phones only let a page play sound after a tap, so the first tap both opens the world and starts
 // the music box (an automated browser skips it unless ?tapstart)
 restore();
