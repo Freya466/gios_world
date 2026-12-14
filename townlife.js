@@ -100,8 +100,9 @@ export function createTownLife(H, ctx) {
     const A = mk({ site: HOME, x: sp.x, z: sp.z, y: sp.y || 0 });
     return { who, i, A, act, spot: sp, next: 12 + rnd() * 16, changing: false };
   });
+  let NIGHT = false;   // at night they mostly sleep or watch TV
   function pickActivity(m) {
-    const acts = ['tv', 'eat', 'read', 'sleep'].filter((a) => a !== m.act);
+    const acts = (NIGHT ? ['sleep', 'sleep', 'tv', 'sleep', 'tv', 'read'] : ['tv', 'eat', 'read', 'sleep']).filter((a) => a !== m.act);
     for (let tries = 0; tries < 12; tries++) {
       const act = acts[Math.floor(rnd() * acts.length)];
       const free = SPOTS.filter((q) => q.acts.includes(act) && !taken.has(q.id) && (!q.who || q.who === m.who));
@@ -419,6 +420,8 @@ export function createTownLife(H, ctx) {
     },
     locked: () => !!LOCK,
     release,
+    // day or night: a change soon (each in their own time), then the night's habits
+    setNight(on) { NIGHT = !!on; members.forEach((m) => { m.next = Math.min(m.next, 2 + rnd() * 7); }); },
     // the cart: they fold into the back seat with him and pop up beside it when he steps out
     onCart(step) {
       if (step === 'in' && FAM.mode === 'follow') { FAM.mode = 'ride'; foldFollowers(); }

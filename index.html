@@ -85,6 +85,21 @@
   #loading { position: fixed; inset: 0; z-index: 20; display: grid; place-items: center; background: #8a9870; color: #fbf4e2; font-style: italic; font-size: 20px; transition: opacity .8s; }
   #loading span { background: var(--paper); color: var(--ink); padding: 14px 24px; border-radius: 4px; box-shadow: 0 0 0 1.5px var(--edge), 4px 6px 0 -1px var(--shade); transform: rotate(-1.5deg); }
   body.ready #loading { opacity: 0; pointer-events: none; }
+  #daynight { top: calc(var(--st) + 58px); right: var(--sr); width: 48px; height: 48px; transition: background .6s; }
+  #daynight svg { width: 26px; height: 26px; }
+  #daynight[aria-pressed="false"] .moonic { display: none; }
+  #daynight[aria-pressed="true"] .sunic { display: none; }
+  body.night #daynight { background: #2c3560; }
+  /* the night sky: a band of paper stars and a paper moon across the top of the screen */
+  #stars { position: fixed; z-index: 2; left: 0; right: 0; top: 0; height: 34vh; pointer-events: none; opacity: 0; display: none;
+    background: linear-gradient(#0c1534 0%, rgba(14, 22, 54, .78) 38%, rgba(16, 24, 56, .3) 72%, rgba(16, 24, 56, 0) 100%); }
+  #stars b { position: absolute; background: #f6ecc8; clip-path: polygon(50% 0, 61% 36%, 100% 38%, 69% 60%, 80% 100%, 50% 76%, 20% 100%, 31% 60%, 0 38%, 39% 36%);
+    filter: drop-shadow(0 0 3px rgba(255, 236, 170, .9)); animation: twinkle 3s ease-in-out infinite alternate; }
+  #stars .moon { position: absolute; top: calc(var(--st) + 14px); left: 64%; width: 46px; height: 46px; border-radius: 50%;
+    background: radial-gradient(circle at 70% 38%, transparent 0 15px, #f7eccb 16px); filter: drop-shadow(0 0 10px rgba(255, 236, 180, .55)) drop-shadow(2px 3px 1px rgba(0, 0, 20, .4)); transform: rotate(-18deg); }
+  @media (max-width: 600px) { #stars .moon { top: calc(var(--st) + 70px); left: 44%; width: 38px; height: 38px; background: radial-gradient(circle at 70% 38%, transparent 0 12px, #f7eccb 13px); } }
+  @keyframes twinkle { from { opacity: .45; scale: .8; } to { opacity: 1; scale: 1.08; } }
+  @media (prefers-reduced-motion: reduce) { #stars b { animation: none; } }
   #gear { top: var(--st); right: calc(var(--sr) + 58px); width: 48px; height: 48px; }
   #gear svg { width: 26px; height: 26px; }
   body.map #gear { opacity: 0; pointer-events: none; }
@@ -171,6 +186,9 @@
 <button class="chip" id="sound" type="button" aria-pressed="true" title="Music box on / off" aria-label="Music">
   <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9 H8 L13 5 V19 L8 15 H4 Z" fill="#3b2a1a"/><path class="wave" d="M16 8.5 Q18.6 12 16 15.5 M18.6 6 Q22.6 12 18.6 18" fill="none" stroke="#3b2a1a" stroke-width="1.8" stroke-linecap="round"/><path class="mute" d="M16.5 9 L21.5 15 M21.5 9 L16.5 15" stroke="#3b2a1a" stroke-width="1.8" stroke-linecap="round"/></svg>
 </button>
+<button class="chip" id="daynight" type="button" aria-pressed="false" title="Day: tap for night" aria-label="Switch to night">
+  <svg viewBox="0 0 24 24" aria-hidden="true"><g class="sunic"><circle cx="12" cy="12" r="4.6" fill="#e3a23a"/><path d="M12 2.6v3M12 18.4v3M2.6 12h3M18.4 12h3M5.4 5.4l2.1 2.1M16.5 16.5l2.1 2.1M5.4 18.6l2.1-2.1M16.5 7.5l2.1-2.1" stroke="#c9832a" stroke-width="1.8" stroke-linecap="round"/></g><path class="moonic" d="M15.5 3.2a9 9 0 1 0 5.3 12.6A7.2 7.2 0 0 1 15.5 3.2z" fill="#f4e6b8"/></svg>
+</button>
 <div id="hint">Drag the joystick to walk · drag the page to look around · ⚙ for help</div>
 
 <button class="chip" id="ride" type="button" title="Hop in the cart (E)">Hop in</button>
@@ -195,6 +213,7 @@
       <li>Near the cart, <i>Hop in</i> to drive it.</li>
       <li>Golf: at any tee, <i>Play golf</i>. By the ball, tap <i>Hit</i>, then pull the joystick back (the ball goes the other way, the pull sets the power) and let go. The map shows where the ball lies.</li>
       <li>Open the map (top left) and tap a spot, a place's name or the cart pin to go there.</li>
+      <li>The sun / moon button (or N) turns day to night and back, through a sunset or a sunrise.</li>
       <li>Roads lead to the home, Bistro 9 and Mr.Tree's Studio. At home, <i>Bring family</i>. At the bistro, tap the waiter for a steak or the kitchen window for steam. At the gym, run on the free treadmill.</li>
     </ul>
     <h3>Your progress</h3>

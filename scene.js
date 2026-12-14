@@ -32,6 +32,7 @@ import { SITES, makeRoads, printTown, townGrid, buildTown } from './town.js';
 import { pickQuality, bootDone, stepDown, chooseQuality } from './quality.js';
 import { loadBake, exportBake } from './lib/bake.js';
 import { createGolf } from './golf.js';
+import { createDayNight } from './daynight.js';
 
 // how much this device draws (quality.js), and the pre-drawn prints (lib/bake.js: ?bake records them instead)
 const QY = pickQuality();
@@ -711,11 +712,13 @@ const DRIVE = RUN * 1.15;   // the cart: a little quicker than his run
 H.speedFor = (m) => ((LIFE && LIFE.locked()) || GOLF?.locked() ? 0 : RIDE.on ? m * DRIVE : m < 0.72 ? (m / 0.72) * WALK : WALK + (m - 0.72) / 0.28 * (RUN - WALK));
 const RIDE = { on: false, busy: false, t: 0, step: null, a: 0, m: 0, raw: [0, 0], k: 1 };
 let GOLF = null;   // a round of golf (golf.js)
+let DN = null;     // day and night (daynight.js)
 let LIFE = null;   // the town's people and his things to do there (townlife.js), made once the UI is up
 
 // ---- 5. placing the world: big things far apart and few, middle things spaced, small things common and close --------
 const REVEAL = [];               // every hinge that rises on approach
 const MOVERS = [];               // carts and walking golfers
+const NIGHT_OFF = [];            // background golfers who have gone home at night
 const CRITTERS = [];
 const put = (h) => { REVEAL.push(h); return h; };
 // a print made once, stamped many times: one template mesh per variant, cloned (shared geometry and print)
@@ -852,7 +855,7 @@ function buildWorld() {
       const h = put(H.popup(null, null, { node: grp, height: 2.9, x, z, yaw: YAW, scale: 1.2 }));
       MOVERS.push({ h, type: 'swing', sh, t: rnd() * 6 });
     } else {
-      const o = OUTFITS[(i + 2) % OUTFITS.length], node = golferNode(o, 'putt');
+      const o = OUTFITS[(i + 2) % OUTFITS.length], node = golferNode(o, 'putt'); NIGHT_OFF.push(node);
       const x = hole.flag[0] - 2.4, z = hole.flag[1] + 1.2;
       put(H.popup(null, null, { node, height: 2.9, x, z, yaw: YAW, scale: 1.2 }));
     }
@@ -860,7 +863,7 @@ function buildWorld() {
   // walkers: two leg poses that swap as they go, strolling a fairway end to end and back
   [1, 4, 6, 8].forEach((hi, k) => {
     const o = OUTFITS[(k + 3) % OUTFITS.length], grp = new THREE.Group(), a = golferNode(o, 'stand'), b = golferNode(o, 'walkA');
-    grp.add(a, b); b.visible = false;
+    grp.add(a, b); b.visible = false; if (k % 2) NIGHT_OFF.push(grp);
     const pts = HOLES[hi].line.pts, s0 = Math.floor(rnd() * pts.length);
     const h = put(H.popup(null, null, { node: grp, height: 2.9, x: pts[s0][0], z: pts[s0][1], yaw: YAW, scale: 1.2 }));
     MOVERS.push({ h, type: 'walk', pts, s: s0, dir: 1, speed: 2.2 + rnd() * 0.5, poses: [a, b], wait: 0, off: (rnd() - 0.5) * 3 });
@@ -998,7 +1001,10 @@ function moveWorld(t, dt) {
 
 // ---- 8. the living air: birds crossing over, butterflies, a few drifting petals, cloud shadows --------------------
 const life = createLife({ scene: H.scene, camera: H.camera, heroHeight: 3.6, seed: 17, wind: [0.9, 0.35], box: { w: 22, d: 20, h: 6 } });
-life.flock({ size: 5, height: 3.6, every: 22, colors: ['#f4efe2', '#e6dfcf'] });
+life.flock({ size: 5, height: 3.6, every: 22, colors: ['#f4efe2', '#e6dfcf'], night: 0 });
+life.flyers({ count: 46, glow: 2.4, colors: ['#fff3a0', '#eaff9c', '#ffe6a0'], size: 0.075, roam: 2.2, height: [0.35, 1.5], day: 0, night: 1,
+  anchors: [...LAKES.flatMap((L) => L.pts.filter((_, i) => i % Math.max(1, Math.floor(L.pts.length / 7)) === 0).map(([x, z]) => [x + (x - L.c[0]) * 0.12, z + (z - L.c[1]) * 0.12])),
+    ...SITES.flatMap((st) => [[st.x0 - 3, st.zF + 6], [st.x1 + 3, st.zF + 6]])] });
 life.flyers({ count: 9, colors: [C.cream, '#f0d27a', '#e9a98f', '#c9b6d6'], roam: 2.2 });
 life.fallers({ count: 18, cut: 'petal', colors: ['#f3dfe0', C.cream, '#f0d27a'], size: [0.14, 0.2], land: 6 });
 life.cloudShadows({ count: 4, alpha: 0.12 });
@@ -1030,14 +1036,14 @@ function mapController(time, dt, { camera, target, post }) {
   camAt.lerpVectors(fPos, mPos, e); lookAt.lerpVectors(target, mLook, e);
   camera.position.copy(camAt); camera.lookAt(lookAt);
   camera.fov = fov0.v + (fovMap - fov0.v) * e; camera.updateProjectionMatrix();
-  post.o.maxBlur = postBase.maxBlur * (1 - e * 0.85); post.o.hazeAmount = postBase.hazeAmount * (1 - e); post.o.focusBand = postBase.focusBand + e * 0.5;
+  post.o.maxBlur = postBase.maxBlur * (1 - e * 0.85); post.o.hazeAmount = (DN?.hazeAmount() ?? postBase.hazeAmount) * (1 - e); post.o.focusBand = postBase.focusBand + e * 0.5;
   post.focus.lerpVectors(target, mLook, e);
   // the overview is the heaviest frame (every piece up at once): no lens blur once it is wide, and the shadows are
   // redrawn a few times a second instead of every frame (nothing moves far enough up there to see the difference)
   post.skipDof = e > 0.9;
   const sm = H.renderer.shadowMap, slow = e > 0.97 && !TRIP.on;
   if (slow) { MAP.shT = (MAP.shT || 0) - dt; if (MAP.shT <= 0 || sm.autoUpdate) { MAP.shT = 0.4; sm.needsUpdate = true; } sm.autoUpdate = false; } else sm.autoUpdate = true;
-  if (MAP.k === 0 && !MAP.want) { post.skipDof = false; H.renderer.shadowMap.autoUpdate = true; H.setCameraController(null); camera.fov = fov0.v; camera.far = 600; camera.updateProjectionMatrix(); Object.assign(post.o, postBase); mapUI(false); }
+  if (MAP.k === 0 && !MAP.want) { post.skipDof = false; H.renderer.shadowMap.autoUpdate = true; H.setCameraController(null); camera.fov = fov0.v; camera.far = 600; camera.updateProjectionMatrix(); Object.assign(post.o, postBase, { hazeAmount: DN?.hazeAmount() ?? postBase.hazeAmount }); mapUI(false); }
 }
 
 // ---- 10. the page: joystick, map button, sound, start ---------------------------------------------------------------
@@ -1344,6 +1350,18 @@ GOLF = createGolf({ H, THREE, HOLES, $, store: STORE, MOVERS,
   waveFlag: (i) => { const f = HOLES[i].flagH; if (!f) return; const a0 = f.swayAmp; f.swayAmp = 3.5; setTimeout(() => { f.swayAmp = a0; }, 3200); },
   onRound: (on) => { if (on) document.body.classList.add('moved'); },
 });
+// ---- day and night: a toggle, 7 s each way -------------------------------------------------------------------------
+DN = createDayNight({ H, THREE, life, store: STORE, music, button: $('daynight'), sites: TOWN.sites, golfersOff: NIGHT_OFF,
+  mapE: () => ease(MAP.k),
+  // how far he is inside an open building (its lamps are on at night)
+  insideK: () => { const p = HERO.group.position; let k = 0; for (const st of TOWN.sites) if (p.x > st.x0 - 1 && p.x < st.x1 + 1 && p.z > st.zB - 1 && p.z < st.zF + 2.5) k = Math.max(k, st.open?.p ?? 0); return Math.min(1, k); },
+  carts: () => [
+    RIDE.on ? { x: HERO.group.position.x, z: HERO.group.position.z, heading: RIDE.a, on: HERO.group.visible }
+      : { x: PARKED.h.group.position.x, z: PARKED.h.group.position.z, heading: PARKED.heading, on: PARKED.h.group.visible && (PARKED.h.open ?? 1) > 0.5 },
+    ...MOVERS.filter((m) => m.type === 'cart').map((m) => ({ x: m.h.group.position.x, z: m.h.group.position.z, heading: null, on: m.h.group.visible && (m.h.open ?? 1) > 0.5 })),
+  ],
+  ball: () => GOLF.ballPos(),
+  familyNight: (on) => LIFE.setNight(on) });
 // the chips above the joystick stack upward in this order, only the ones showing
 const CHIPS = ['ride', 'act', 'golfbtn', 'hitbtn'].map($);
 function stackChips() {
@@ -1358,7 +1376,7 @@ function saveNow() {
   const d = STORE.all();
   if (!TRIP.on && !RIDE.busy) d.hero = { x: +p.x.toFixed(2), z: +p.z.toFixed(2), ride: RIDE.on };
   if (PARKED.h && !RIDE.on) d.cart = { x: +PARKED.h.x.toFixed(2), z: +PARKED.h.z.toFixed(2), h: +PARKED.heading.toFixed(3) };
-  d.sound = soundOn; d.zoom = ZOOM.i; d.fam = LIFE?.state().fam === 'follow';
+  d.sound = soundOn; d.zoom = ZOOM.i; d.night = DN.night; d.fam = LIFE?.state().fam === 'follow';
   STORE.write();
 }
 addEventListener('pagehide', saveNow); document.addEventListener('visibilitychange', () => { if (document.hidden) saveNow(); });
@@ -1366,6 +1384,7 @@ function restore() {
   const d = STORE.all(), P = window.__papercraft;
   if (typeof d.zoom === 'number') { ZOOM.i = Math.max(0, Math.min(ZOOMS.length - 1, d.zoom)); zoomBy(0); }
   if (d.sound === false) { soundOn = false; $('sound').setAttribute('aria-pressed', 'false'); }
+  if (d.night) DN.set(true, true);
   if (d.cart && PARKED.h) {
     const { x, z, h } = d.cart; PARKED.heading = h; PARKED.h.x = x; PARKED.h.z = z; PARKED.h.group.position.x = x; PARKED.h.group.position.z = z; PARKED.solid.x = x; PARKED.solid.z = z;
   }
@@ -1380,7 +1399,7 @@ $('resetbtn').addEventListener('click', () => { if (confirm('Reset your best sco
 $('bestbtn').addEventListener('click', () => { $('panel').classList.remove('open'); $('scard').dispatchEvent(new MouseEvent('click')); });
 
 H.onStep((t, dt) => {
-  GOLF.update(dt); stackChips();
+  GOLF.update(dt); stackChips(); DN.update(dt);
   SAVE.t -= dt; if (SAVE.t <= 0) { SAVE.t = 4; saveNow(); }
   revealT -= dt; if (revealT <= 0 && MAP.k === 0) { revealT = 0.1; reveal(); }
   moveWorld(t, dt);
@@ -1399,7 +1418,7 @@ P2.bakeStartupDone();   // from here on a print is pre-drawn only by its own key
 H.renderer.domElement.addEventListener('webglcontextlost', (e) => { e.preventDefault(); if (QY.tier !== 'low' && !BAKING) { stepDown(QY.tier); setTimeout(() => location.reload(), 200); } });
 if (BAKING) window.__bake = { all: () => { PARKED.doll.userData.buildCart(); TOWN.flush(); }, export: (o) => exportBake(BAKED, o), kept: () => BAKED.kept.size, clashes: () => [...BAKED.clash] };
 H.recordFlap = () => {}; H.recordStep = () => {};
-window.__golf = { nLakes: () => LAKES.length, flatInView: () => REVEAL.filter((h) => h.open < 0.5 && inLens(h, 0)).map((h) => [+h.x.toFixed(1), +h.z.toFixed(1), +Math.hypot(h.x - HERO.group.position.x, h.z - HERO.group.position.z).toFixed(1)]).slice(0, 12), HOLES, LAKES, BUNKERS, REVEAL, audit, road: () => road.pts, roadDbg: () => roadDbg, obsGap, loopD, ovalK, PRACTICE, toggleMap, MAP, HERO, travelTo, RIDE, PARKED, toggleRide, TRIP, ZOOM, zoomBy, spotNear, TOWN, SITES, TG, ORBIT, LIFE, townRoads: () => TOWN_ROADS.map((l) => l.pts), walkField: H.walk, counts: () => ({ reveal: REVEAL.length, up: REVEAL.filter((h) => h.open > 0.5).length }) };
+window.__golf = { DN: () => DN, nLakes: () => LAKES.length, flatInView: () => REVEAL.filter((h) => h.open < 0.5 && inLens(h, 0)).map((h) => [+h.x.toFixed(1), +h.z.toFixed(1), +Math.hypot(h.x - HERO.group.position.x, h.z - HERO.group.position.z).toFixed(1)]).slice(0, 12), HOLES, LAKES, BUNKERS, REVEAL, audit, road: () => road.pts, roadDbg: () => roadDbg, obsGap, loopD, ovalK, PRACTICE, toggleMap, MAP, HERO, travelTo, RIDE, PARKED, toggleRide, TRIP, ZOOM, zoomBy, spotNear, TOWN, SITES, TG, ORBIT, LIFE, townRoads: () => TOWN_ROADS.map((l) => l.pts), walkField: H.walk, counts: () => ({ reveal: REVEAL.length, up: REVEAL.filter((h) => h.open > 0.5).length }) };
 // the start screen: phones only let a page play sound after a tap, so the first tap both opens the world and starts
 // the music box (an automated browser skips it unless ?tapstart)
 restore();

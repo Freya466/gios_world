@@ -351,6 +351,7 @@ export function createGolf(ctx) {
 
   return {
     update, onStick, start, end, best,
+    ballPos: () => (ballMesh.visible ? ballMesh.position : null),
     camYawDeg,
     locked: () => G.aiming,
     active: () => G.on,

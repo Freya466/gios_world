@@ -10,6 +10,7 @@ Play it at the GitHub Pages address for this repository. On a phone or iPad, tap
 - Map (top left): tap a spot, a place's name or the cart pin to go there.
 - ⚙ (top right): picture quality and help.
 - Golf: at any tee, **Play golf**. By the ball, tap **Hit**, pull the joystick back (the ball goes the opposite way; the pull sets the power on the meter) and let go. **End game** (bottom left) stops the round. Best scores, the cart's spot and Gio's last spot are kept on the device; ⚙ → Reset progress clears them.
+- Day and night: the sun / moon button (top right, or **N**) turns day to night through a 7-second sunset, and back through a sunrise. At night the windows light up, the carts put their headlights on, fireflies come out by the lakes and the family mostly sleeps or watches TV.
 
 ## Working on it
 It is a static site: serve the folder with any web server, for example `python3 -m http.server`, and open `http://localhost:8000`.

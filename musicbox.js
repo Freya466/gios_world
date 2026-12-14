@@ -79,9 +79,9 @@ export class MusicBox {
     if (this.ctx.state === 'suspended') this.ctx.resume();
     if (this.on) return; this.on = true;
     const now = this.ctx.currentTime;
-    this.out.gain.cancelScheduledValues(now); this.out.gain.setTargetAtTime(0.9, now, 0.6);
+    this.out.gain.cancelScheduledValues(now); this.out.gain.setTargetAtTime(this.vol ?? 0.9, now, 0.6);
     this.next = now + 0.15; this.step = 0;
-    const S = this._score(), eighth = 0.27;   // ~74 bpm waltz
+    const S = this._score(); let eighth = 0.27 * (this.slow || 1);   // ~74 bpm waltz (a little slower at night)
     let idx = 0, loopStart = this.next;
     const tick = () => {
       if (!this.on) return;
@@ -94,10 +94,17 @@ export class MusicBox {
         if (t > horizon) break;
         this._tine(e[1], Math.max(t, this.ctx.currentTime + 0.01), e[2]);
         idx++;
-        if (idx >= S.ev.length) { idx = 0; loopStart += S.len * eighth * 1.03 + eighth * 2; }
+        if (idx >= S.ev.length) { idx = 0; loopStart += S.len * eighth * 1.03 + eighth * 2; eighth = 0.27 * (this.slow || 1); }
       }
     };
     tick(); this.timer = setInterval(tick, 150);
+  }
+  /** 0 day .. 1 night: softer and a touch slower (the tempo changes at the start of the next pass). */
+  setNight(n) {
+    const vol = 0.9 * (1 - 0.32 * n), slow = 1 + 0.12 * n;
+    if (Math.abs(vol - (this.vol ?? 0.9)) < 0.01 && slow === this.slow) return;
+    this.vol = vol; this.slow = slow;
+    if (this.on && this.ctx) { const now = this.ctx.currentTime; this.out.gain.cancelScheduledValues(now); this.out.gain.setTargetAtTime(vol, now, 0.8); }
   }
   stop() {
     if (!this.on) return; this.on = false; clearInterval(this.timer);
