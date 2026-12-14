@@ -33,6 +33,7 @@ import { pickQuality, bootDone, stepDown, chooseQuality } from './quality.js';
 import { loadBake, exportBake } from './lib/bake.js';
 import { createGolf } from './golf.js';
 import { createDayNight } from './daynight.js';
+import { createPhoto } from './photo.js';
 
 // how much this device draws (quality.js), and the pre-drawn prints (lib/bake.js: ?bake records them instead)
 const QY = pickQuality();
@@ -1068,7 +1069,7 @@ function steerNow() {
   window.__papercraft?.steer(Math.hypot(wx, wz) > 0.04 ? wx : null, wz);
 }
 const KEYMAP = { KeyW: 'u', ArrowUp: 'u', KeyS: 'd', ArrowDown: 'd', KeyA: 'l', ArrowLeft: 'l', KeyD: 'r', ArrowRight: 'r', ShiftLeft: 'run', ShiftRight: 'run' };
-addEventListener('keydown', (e) => { startMusic(); if (e.code === 'KeyM') { toggleMap(); return; } const k = KEYMAP[e.code]; if (!k) return; keysDown.add(k); e.preventDefault(); steerNow(); }, true);
+addEventListener('keydown', (e) => { startMusic(); if (document.body.classList.contains('photo')) return; if (e.code === 'KeyM') { toggleMap(); return; } const k = KEYMAP[e.code]; if (!k) return; keysDown.add(k); e.preventDefault(); steerNow(); }, true);
 addEventListener('keyup', (e) => { const k = KEYMAP[e.code]; if (!k) return; keysDown.delete(k); steerNow(); }, true);
 addEventListener('blur', () => { keysDown.clear(); stick = [0, 0]; steerNow(); });
 addEventListener('pointerdown', startMusic, true);
@@ -1369,6 +1370,10 @@ DN = createDayNight({ H, THREE, life, store: STORE, music, button: $('daynight')
   ],
   ball: () => GOLF.ballPos(),
   familyNight: (on) => LIFE.setNight(on) });
+// ---- photo mode: the controls hidden, the shutter, a frame, Gio in or out -------------------------------------------
+const PHOTO = createPhoto({ H, hero: HERO,
+  canEnter: () => !(MAP.want || MAP.k > 0) && !TRIP.on && !RIDE.busy,
+  onEnter: () => { if (GOLF._G.aiming) GOLF.cancelAim(); window.__papercraft.steer(null); keysDown.clear(); resetStick(); } });
 // the chips above the joystick stack upward in this order, only the ones showing
 const CHIPS = ['ride', 'act', 'golfbtn', 'hitbtn'].map($);
 function stackChips() {
@@ -1443,5 +1448,5 @@ document.body.classList.add('loaded');
 // the page hidden (another tab, the phone locked): the music box rests, and starts again when the page is back
 document.addEventListener('visibilitychange', () => { const c = music.ctx; if (!c) return; if (document.hidden) c.suspend(); else if (soundOn) c.resume(); });
 requestAnimationFrame(() => requestAnimationFrame(() => bootDone()));   // the first frames drew: this load worked
-window.__golf.GOLF = GOLF; window.__golf.STORE = STORE; window.__golf.WTURN = WTURN;
+window.__golf.PHOTO = PHOTO; window.__golf.GOLF = GOLF; window.__golf.STORE = STORE; window.__golf.WTURN = WTURN;
 window.__golf.quality = QY; window.__golf.bakeStats = () => BAKED && BAKED.stats;

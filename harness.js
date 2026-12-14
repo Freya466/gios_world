@@ -914,6 +914,9 @@ export function createHarness({ bounds = { x0: -64, x1: 64, z0: -62, z1: 38 }, g
       if (AD.el) { const i = renderer.info, si = post.sceneInfo || i.render; AD.el.textContent = `${AD.fps.toFixed(0)} fps  ${avg.toFixed(1)} ms\n${QY.tier || ''} x${(renderer.getPixelRatio()).toFixed(2)} (scale ${RS.k.toFixed(2)})\ncalls ${si.calls}  tris ${(si.triangles / 1000).toFixed(0)}k\ntextures ${i.memory.textures}`; }
     }
     H.renderScale = () => RS.k;
+    /** Hold the render scale (photo mode: full detail, the adaptive scale paused); null hands it back to the loop. */
+    H.holdScale = (k) => { if (k == null) { AD.on = AD.held ?? AD.on; AD.held = undefined; if (AD.k0 != null) { RS.k = AD.k0; AD.k0 = null; resize(); } return; }
+      if (AD.held === undefined) { AD.held = AD.on; AD.k0 = RS.k; } AD.on = false; RS.k = k; resize(); };
     H.fps = () => AD.fps;
     renderer.setAnimationLoop((now) => { if (!auto) return; const ms = now - last; step(Math.min(0.05, Math.max(0, ms / 1000))); last = now; render(); adapt(ms, now); }); // dt clamped to [0, 50 ms]
     function restart() { // a full reset: hinges flat, the hero back at his start, the camera on its first view

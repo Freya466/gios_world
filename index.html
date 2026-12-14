@@ -97,6 +97,37 @@
   #stars.on .tw { animation: twinkle 2.8s ease-in-out infinite alternate; }
   @keyframes twinkle { from { opacity: .35; } to { opacity: 1; } }
   @media (prefers-reduced-motion: reduce) { #stars .tw { animation: none !important; } }
+  /* photo mode: every control hidden but its own */
+  #photobtn { top: calc(var(--st) + 58px); right: calc(var(--sr) + 58px); width: 48px; height: 48px; }
+  #photobtn svg { width: 26px; height: 26px; }
+  body.map #photobtn { opacity: 0; pointer-events: none; }
+  body.photo > :not(canvas):not(#photoui):not(#flash):not(#photoprev):not(#stars) { display: none !important; }
+  #photoui { display: none; }
+  body.photo #photoui { display: block; }
+  #phototogs { position: fixed; z-index: 12; top: var(--st); left: var(--sl); display: flex; gap: 10px; }
+  .ptog { display: flex; align-items: center; gap: 8px; border: 0; border-radius: 22px; padding: 10px 16px 10px 12px; background: var(--paper); color: var(--ink);
+    font: italic 17px Georgia, serif; box-shadow: 0 3px 0 var(--edge), 3px 7px 10px var(--shade); cursor: pointer; }
+  .ptog i { width: 30px; height: 18px; border-radius: 9px; background: #cbbf9f; position: relative; transition: background .25s; }
+  .ptog i::after { content: ''; position: absolute; top: 2px; left: 2px; width: 14px; height: 14px; border-radius: 50%; background: #fff; transition: transform .25s; box-shadow: 0 1px 2px rgba(0,0,0,.3); }
+  .ptog[aria-pressed="true"] i { background: #5f8a4a; }
+  .ptog[aria-pressed="true"] i::after { transform: translateX(12px); }
+  #photox { top: var(--st); right: var(--sr); width: 48px; height: 48px; font: 30px/1 Georgia, serif; padding: 0; }
+  #shutter { position: fixed; z-index: 12; left: 50%; bottom: calc(var(--sb) + 14px); transform: translateX(-50%); width: 78px; height: 78px; border-radius: 50%;
+    border: 5px solid var(--paper); background: transparent; padding: 0; cursor: pointer; box-shadow: 0 3px 10px rgba(40, 25, 8, .45); }
+  #shutter span { display: block; width: 100%; height: 100%; border-radius: 50%; background: var(--paper); transform: scale(.82); transition: transform .12s; box-shadow: inset 0 -3px 0 var(--edge); }
+  #shutter:active span { transform: scale(.7); }
+  #phototip { position: fixed; z-index: 12; left: 50%; bottom: calc(var(--sb) + 104px); transform: translateX(-50%); font: italic 15px Georgia, serif; color: #fbf4e2;
+    text-shadow: 0 1px 3px rgba(0, 0, 0, .6); white-space: nowrap; pointer-events: none; }
+  #flash { position: fixed; inset: 0; z-index: 40; background: #fff; opacity: 0; pointer-events: none; }
+  #flash.go { animation: flash .55s ease-out; }
+  @keyframes flash { from { opacity: .95; } to { opacity: 0; } }
+  #photoprev { position: fixed; inset: 0; z-index: 41; display: none; place-items: center; background: rgba(30, 22, 10, .55); padding: var(--st) var(--sr) var(--sb) var(--sl); }
+  #photoprev.open { display: grid; }
+  #photoprev .pcard { background: var(--paper); border-radius: 14px; padding: 14px; box-shadow: 0 4px 0 var(--edge), 4px 12px 24px rgba(30, 20, 5, .5); max-width: min(92vw, 900px); transform: rotate(-.6deg); }
+  #photoprev img { display: block; max-width: 100%; max-height: 66vh; border-radius: 4px; }
+  .prow { display: flex; justify-content: flex-end; gap: 12px; margin-top: 12px; }
+  .pbtn { border: 0; border-radius: 22px; padding: 11px 20px; background: #efe4c8; color: var(--ink); font: italic 17px Georgia, serif; cursor: pointer; box-shadow: 0 3px 0 var(--edge); }
+  .pbtn.main { background: #5f8a4a; color: #fbf4e2; box-shadow: 0 3px 0 #3d5c2d; }
   #gear { top: var(--st); right: calc(var(--sr) + 58px); width: 48px; height: 48px; }
   #gear svg { width: 26px; height: 26px; }
   body.map #gear { opacity: 0; pointer-events: none; }
@@ -211,6 +242,7 @@
       <li>Golf: at any tee, <i>Play golf</i>. By the ball, tap <i>Hit</i>, then pull the joystick back (the ball goes the other way, the pull sets the power) and let go. It aims at the flag; lean the pull a little to one side to fine-tune the aim, or slide back to the middle and let go to keep the new aim without hitting. On the green a full pull rolls the ball about twice as far as the hole. The map shows where the ball lies.</li>
       <li>Open the map (top left) and tap a spot, a place's name or the cart pin to go there.</li>
       <li>The sun / moon button (or N) turns day to night and back, through a sunset or a sunrise.</li>
+      <li>Photo mode: the camera button (or P) hides the controls. Swing the camera and zoom to frame the shot, choose a paper frame and whether Gio is in it, then press the shutter and <i>Save photo</i>.</li>
       <li>Each place has its own music-box tune: a waltz on the course, a lullaby at home, a little swing at Bistro 9 and a bouncy tune at the gym.</li>
       <li>Roads lead to the home, Bistro 9 and Mr.Tree's Studio. At home, <i>Bring family</i>. At the bistro, tap the waiter for a steak or the kitchen window for steam. At the gym, run on the free treadmill.</li>
     </ul>
