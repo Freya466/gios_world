@@ -36,10 +36,24 @@ export function createGolf(ctx) {
   const meterFill = meter.querySelector('i');
 
   // ---- the 3D bits: the ball, its shadow, the cup, the aim dots ---------------------------------------------------
-  const ballMat = new THREE.MeshBasicMaterial({ color: 0xfffdf4 });   // unlit: a bright white dot in any light
+  const ballTex = (() => {   // a dimpled white ball, lit from the upper left, printed on a little card
+    const c = document.createElement('canvas'); c.width = c.height = 128; const g = c.getContext('2d');
+    const sh = g.createRadialGradient(46, 40, 6, 64, 64, 64); sh.addColorStop(0, '#ffffff'); sh.addColorStop(0.62, '#f4f1e8'); sh.addColorStop(1, '#cfc9ba');
+    g.fillStyle = sh; g.beginPath(); g.arc(64, 64, 63, 0, Math.PI * 2); g.fill();
+    g.save(); g.beginPath(); g.arc(64, 64, 60, 0, Math.PI * 2); g.clip();
+    for (let row = -6; row <= 6; row++) for (let col = -6; col <= 6; col++) {
+      const x0 = col * 11 + (row % 2 ? 5.5 : 0), y0 = row * 9.5, r = Math.hypot(x0, y0) / 60; if (r > 1) continue;
+      const k = Math.sqrt(1 - r * r), x = 64 + x0 * (0.75 + 0.25 * k), y = 64 + y0 * (0.75 + 0.25 * k), rad = 3.9 * (0.45 + 0.55 * k);
+      g.fillStyle = 'rgba(120, 112, 96, 0.5)'; g.beginPath(); g.ellipse(x + 0.6, y + 0.6, rad, rad * (0.6 + 0.4 * k), Math.atan2(y0, x0), 0, Math.PI * 2); g.fill();
+      g.fillStyle = 'rgba(255, 255, 255, 0.7)'; g.beginPath(); g.ellipse(x - 0.5, y - 0.5, rad * 0.55, rad * 0.4 * (0.6 + 0.4 * k), Math.atan2(y0, x0), 0, Math.PI * 2); g.fill();
+    }
+    g.restore();
+    const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4; return t;
+  })();
+  const ballMat = new THREE.MeshBasicMaterial({ map: ballTex, transparent: true });   // unlit: a bright white ball in any light
   const ballMesh = new THREE.Group();
-  const disc = new THREE.Mesh(new THREE.CircleGeometry(0.3, 20), ballMat);
-  const rim = new THREE.Mesh(new THREE.CircleGeometry(0.35, 20), new THREE.MeshBasicMaterial({ color: 0x6b5a40 })); rim.position.z = -0.01;
+  const disc = new THREE.Mesh(new THREE.CircleGeometry(0.36, 24), ballMat);
+  const rim = new THREE.Mesh(new THREE.CircleGeometry(0.4, 24), new THREE.MeshBasicMaterial({ color: 0x6b5a40 })); rim.position.z = -0.01;
   ballMesh.add(rim, disc); ballMesh.visible = false; H.scene.add(ballMesh);
   const shadow = new THREE.Mesh(new THREE.CircleGeometry(0.3, 16), new THREE.MeshBasicMaterial({ color: 0x2e2a10, transparent: true, opacity: 0.35, depthWrite: false }));
   shadow.rotation.x = -Math.PI / 2; shadow.visible = false; H.scene.add(shadow);
@@ -65,14 +79,14 @@ export function createGolf(ctx) {
     if (ctx.onTee(x, z)) return 'fairway';
     return 'rough';
   };
+  const toCup = () => { const h = hole(); return [h.flag[0] - G.ball.x, h.flag[1] - G.ball.z]; };
   const club = () => (G.lie === 'green' ? 'putter' : G.lie === 'tee' ? 'driver' : 'iron');
   const maxDist = () => {
     const c = club();
-    if (c === 'putter') return 24;
+    if (c === 'putter') { const [cx, cz] = toCup(); return Math.max(4, Math.min(24, Math.hypot(cx, cz) * 1.8 + 1)); }   // a full pull rolls it ~2x as far as the cup: short putts get fine control
     const base = c === 'driver' ? Math.max(30, Math.min(62, G.holeLen * 0.56 + 4)) : 40;
     return base * (G.lie === 'sand' ? 0.5 : G.lie === 'rough' ? 0.85 : 1);
   };
-  const toCup = () => { const h = hole(); return [h.flag[0] - G.ball.x, h.flag[1] - G.ball.z]; };
 
   // ---- starting and ending a round ---------------------------------------------------------------------------------
   function nearTee() {
@@ -127,29 +141,38 @@ export function createGolf(ctx) {
     P().steer(null); P().place(ax, az); ctx.setHeading(G.aim);
     document.body.classList.add('aiming');
     showAim(0); meterFill.style.clipPath = 'inset(100% 0 0 0)';
-    say(club() === 'putter' ? 'Pull the joystick back to putt; let go to strike' : 'Pull the joystick back to swing; let go to hit', 2.6);
+    say(club() === 'putter' ? 'Pull back to putt, let go to strike · lean the pull a little to fine-tune the aim' : 'Pull back to swing, let go to hit · lean the pull a little to fine-tune the aim', 3.2);
   }
   function cancelAim() { G.aiming = false; G.drag = null; G.power = 0; document.body.classList.remove('aiming'); meter.classList.remove('show'); hideAim(); ctx.resetStick(); }
   // the stick while aiming: screen-relative, the ball goes opposite the pull
+  // The pull (0..1, from where the finger first touched) sets the power on a curve: the first half of the travel is
+  // the gentle shots, so short putts and chips are easy to judge. The aim starts at the flag (or wherever the last
+  // drag left it) and turns only a little for a small sideways move, more the further round the pull goes: fine
+  // adjustments near straight back, a big turn when the pull swings well round. Slide back to the middle and let go
+  // to keep the new aim without hitting, then pull straight back to play it.
+  const powerOf = (l) => { const k = Math.max(0, (l - 0.05) / 0.95); return Math.pow(k, club() === 'putter' ? 1.6 : 1.35); };
+  const wrapA = (a) => Math.atan2(Math.sin(a), Math.cos(a));
   function onStick(s, down) {
     if (!G.aiming) return false;
     if (down) {
       const l = Math.min(1, Math.hypot(s[0], s[1]));
-      if (!G.drag) G.drag = { yaw: ctx.camYaw() };
-      G.power = l;
-      if (l > 0.06) {
+      if (!G.drag) G.drag = { yaw: ctx.camYaw(), base: G.aim };
+      G.pull = l; G.power = powerOf(l);
+      if (l > 0.16) {
         const Y = G.drag.yaw, rx = Math.cos(Y), rz = -Math.sin(Y), ux = -Math.sin(Y), uz = -Math.cos(Y);
         const wx = -s[0] * rx + s[1] * ux, wz = -s[0] * rz + s[1] * uz;
-        G.aim = Math.atan2(wx, wz);
+        const d = wrapA(Math.atan2(wx, wz) - Math.atan2(ux, uz));                 // how far round from straight back
+        const want = G.drag.base + d * (0.2 + 0.8 * Math.pow(Math.abs(d) / Math.PI, 1.6));
+        G.aim = wrapA(G.aim + wrapA(want - G.aim) * 0.6);                           // eased: no jumps from a shaky thumb
         ctx.setHeading(G.aim);
       }
-      meter.classList.add('show'); meterFill.style.clipPath = `inset(${(1 - l) * 100}% 0 0 0)`;
-      showAim(l);
+      meter.classList.add('show'); meterFill.style.clipPath = `inset(${(1 - G.power) * 100}% 0 0 0)`;
+      showAim(Math.max(0.001, G.power));
       return true;
     }
-    // let go: hit, or nothing if it was barely pulled
-    const pw = G.power; G.drag = null; meter.classList.remove('show');
-    if (pw < 0.1) { showAim(0); G.power = 0; return true; }
+    // let go: hit, or (back near the middle) keep the aim and play nothing
+    const pw = G.power, pull = G.pull || 0; G.drag = null; G.pull = 0; meter.classList.remove('show');
+    if (pull < 0.12 || pw <= 0) { showAim(0); G.power = 0; return true; }
     hit(pw);
     return true;
   }

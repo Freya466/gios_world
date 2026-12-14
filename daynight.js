@@ -95,14 +95,37 @@ export function createDayNight(ctx) {
   ballHalo.scale.set(2.2, 2.2, 1); glows.push({ m: ballHalo.material, k: 0.85 }); H.scene.add(ballHalo);
 
   // ---- the stars and the moon: a paper band across the top of the screen ------------------------------------------
+  // Drawn once into two canvases (no CSS filters, no per-star layers: Safari repaints those every frame over the
+  // game): all the stars dim, and a few bright ones on a second layer whose opacity alone breathes (compositor only).
   const sky = document.createElement('div'); sky.id = 'stars'; sky.setAttribute('aria-hidden', 'true');
-  let rs = 7; const r = () => (rs = (rs * 16807) % 2147483647) / 2147483647;
-  let html = '<i class="moon"></i>';
-  for (let i = 0; i < 34; i++) {
-    const sz = 5 + r() * 8, x = r() * 100, y = 2 + Math.pow(r(), 1.6) * 24;
-    html += `<b style="left:${x.toFixed(1)}%;top:${y.toFixed(1)}%;width:${sz.toFixed(1)}px;height:${sz.toFixed(1)}px;animation-delay:${(-r() * 4).toFixed(2)}s;animation-duration:${(2.6 + r() * 2.4).toFixed(2)}s;transform:rotate(${(r() * 70).toFixed(0)}deg)"></b>`;
+  const cvA = document.createElement('canvas'), cvB = document.createElement('canvas'); cvB.className = 'tw';
+  sky.append(cvA, cvB); document.body.appendChild(sky);
+  function starPath(g, x, y, R, rot) {
+    g.beginPath();
+    for (let i = 0; i < 10; i++) { const a = rot + i * Math.PI / 5 - Math.PI / 2, rr = i % 2 ? R * 0.42 : R; g.lineTo(x + Math.cos(a) * rr, y + Math.sin(a) * rr); }
+    g.closePath();
   }
-  sky.innerHTML = html; document.body.appendChild(sky);
+  function drawSky() {
+    const W = innerWidth, Hh = Math.round(innerHeight * 0.34), dpr = Math.min(2, devicePixelRatio || 1);
+    let rs = 7; const r = () => (rs = (rs * 16807) % 2147483647) / 2147483647;
+    for (const cv of [cvA, cvB]) { cv.width = Math.round(W * dpr); cv.height = Math.round(Hh * dpr); cv.style.width = W + 'px'; cv.style.height = Hh + 'px'; }
+    const gA = cvA.getContext('2d'), gB = cvB.getContext('2d');
+    for (const g of [gA, gB]) { g.setTransform(dpr, 0, 0, dpr, 0, 0); g.clearRect(0, 0, W, Hh); }
+    const n = Math.round(Math.min(60, Math.max(22, W / 30)));
+    for (let i = 0; i < n; i++) {
+      const R = 2.6 + r() * 4.2, x = r() * W, y = Hh * (0.04 + Math.pow(r(), 1.6) * 0.66), rot = r() * 1.2, bright = r() < 0.35;
+      const g = bright ? gB : gA;
+      g.save(); g.shadowColor = 'rgba(255, 236, 170, 0.85)'; g.shadowBlur = 5; g.fillStyle = '#f6ecc8'; g.globalAlpha = bright ? 1 : 0.55 + r() * 0.4;
+      starPath(g, x, y, R, rot); g.fill(); g.restore();
+    }
+    // the moon: a paper crescent (below the buttons on a narrow screen)
+    const narrow = W <= 600, mr = narrow ? 19 : 23, mx = W * (narrow ? 0.44 : 0.64) + mr, my = (narrow ? 70 : 14) + mr + 10;
+    gA.save(); gA.shadowColor = 'rgba(255, 236, 180, 0.6)'; gA.shadowBlur = 14; gA.fillStyle = '#f7eccb';
+    gA.beginPath(); gA.arc(mx, my, mr, 0, Math.PI * 2); gA.fill(); gA.restore();
+    gA.save(); gA.globalCompositeOperation = 'destination-out'; gA.beginPath(); gA.arc(mx + mr * 0.45, my - mr * 0.3, mr * 0.78, 0, Math.PI * 2); gA.fill(); gA.restore();
+  }
+  let skyDrawn = false, skyOp = -1;
+  addEventListener('resize', () => { skyDrawn = false; });
 
   // ---- the toggle -----------------------------------------------------------------------------------------------
   const btn = ctx.button;
@@ -124,6 +147,15 @@ export function createDayNight(ctx) {
       DAY = { ...DAY0, post: {} }; for (const k of POSTKEYS) DAY.post[k] = Array.isArray(post.o[k]) ? [...post.o[k]] : post.o[k];
       for (const m of [SUNSET, DAWN, NIGHT, INDOOR]) Object.assign(m, full(m));
       S.bg0 = H.scene.background.clone(); hazeNow = DAY.post.hazeAmount;
+      // get the glows' shaders ready now, so the first night does not stall while the GPU builds them
+      try {
+        const warm = new THREE.Group(), pl = new THREE.PlaneGeometry(1, 1);
+        warm.add(new THREE.Mesh(pl, paneMat), new THREE.Mesh(pl, haloMat), new THREE.Mesh(pl, beamMat)); warm.position.copy(H.camera.position);
+        const was = [ballHalo.visible, lights[0]?.g.visible];
+        H.scene.add(warm); ballHalo.visible = true; if (lights[0]) lights[0].g.visible = true;
+        H.renderer.compile(H.scene, H.camera);
+        H.scene.remove(warm); ballHalo.visible = was[0]; if (lights[0]) lights[0].g.visible = was[1];
+      } catch { /* compiled on first use instead */ }
     }
     if (S.T !== S.want) S.T = S.want > S.T ? Math.min(1, S.T + dt / RUN) : Math.max(0, S.T - dt / RUN);
     const T = S.T, mapE = ctx.mapE();
@@ -168,7 +200,9 @@ export function createDayNight(ctx) {
     const b = ctx.ball();
     ballHalo.visible = n > 0.01 && !!b; if (b) ballHalo.position.set(b.x, b.y + 0.05, b.z);
     // the stars and the moon
-    sky.style.opacity = (n * (1 - mapE)).toFixed(3); sky.style.display = n > 0.001 ? 'block' : 'none';
+    const op = Math.round(n * (1 - mapE) * 50) / 50;   // only when it changes (no style writes every frame)
+    if (op !== skyOp) { skyOp = op; sky.style.opacity = String(op); sky.style.display = op > 0 ? 'block' : 'none'; sky.classList.toggle('on', op > 0); }
+    if (op > 0 && !skyDrawn) { skyDrawn = true; drawSky(); }
     // night life (switched at the middle of the change)
     const night = n > 0.5;
     if (night !== S.golfersOff) { S.golfersOff = night; for (const node of ctx.golfersOff) node.visible = !night; }

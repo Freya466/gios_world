@@ -1073,18 +1073,25 @@ addEventListener('keyup', (e) => { const k = KEYMAP[e.code]; if (!k) return; key
 addEventListener('blur', () => { keysDown.clear(); stick = [0, 0]; steerNow(); });
 addEventListener('pointerdown', startMusic, true);
 { // the joystick: a paper disc with a knob; the knob's offset is the stick (a gentle push walks, a full push runs)
-  const base = $('stick'), knob = $('knob'); let id = null;
+  const base = $('stick'), knob = $('knob'); let id = null, org = null;
   const set = (e) => {
     const r = base.getBoundingClientRect(), R = r.width / 2, cx = r.left + R, cy = r.top + R;
+    if (GOLF?.locked()) {   // aiming: the pull counts from where the finger came down, over a longer travel (finer)
+      if (!org) org = [e.clientX, e.clientY];
+      let dx = e.clientX - org[0], dy = e.clientY - org[1]; const l = Math.hypot(dx, dy), max = R * 1.25;
+      if (l > max) { dx *= max / l; dy *= max / l; }
+      const show = R * 0.62 / max; knob.style.transform = `translate(${dx * show}px, ${dy * show}px)`; stick = [dx / max, dy / max];
+      GOLF.onStick(stick, true); base.classList.remove('run'); return;
+    }
     let dx = e.clientX - cx, dy = e.clientY - cy; const l = Math.hypot(dx, dy), max = R * 0.62;
     if (l > max) { dx *= max / l; dy *= max / l; }
     knob.style.transform = `translate(${dx}px, ${dy}px)`; stick = [dx / max, dy / max];
     if (GOLF?.onStick(stick, true)) { base.classList.remove('run'); return; }   // aiming: the pull is the swing
     base.classList.toggle('run', Math.hypot(...stick) > 0.74); steerNow();
   };
-  base.addEventListener('pointerdown', (e) => { id = e.pointerId; base.setPointerCapture(id); base.classList.add('on'); set(e); e.preventDefault(); });
+  base.addEventListener('pointerdown', (e) => { id = e.pointerId; org = null; base.setPointerCapture(id); base.classList.add('on'); set(e); e.preventDefault(); });
   base.addEventListener('pointermove', (e) => { if (e.pointerId === id) set(e); });
-  const end = (e) => { if (e.pointerId !== id) return; id = null; const s0 = stick; knob.style.transform = ''; stick = [0, 0]; base.classList.remove('on', 'run'); if (GOLF?.onStick(s0, false)) return; steerNow(); };
+  const end = (e) => { if (e.pointerId !== id) return; id = null; org = null; const s0 = stick; knob.style.transform = ''; stick = [0, 0]; base.classList.remove('on', 'run'); if (GOLF?.onStick(s0, false)) return; steerNow(); };
   resetStick = () => { knob.style.transform = ''; stick = [0, 0]; base.classList.remove('run'); };
   base.addEventListener('pointerup', end); base.addEventListener('pointercancel', end);
 }

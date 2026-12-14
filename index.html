@@ -93,13 +93,10 @@
   /* the night sky: a band of paper stars and a paper moon across the top of the screen */
   #stars { position: fixed; z-index: 2; left: 0; right: 0; top: 0; height: 34vh; pointer-events: none; opacity: 0; display: none;
     background: linear-gradient(#0c1534 0%, rgba(14, 22, 54, .78) 38%, rgba(16, 24, 56, .3) 72%, rgba(16, 24, 56, 0) 100%); }
-  #stars b { position: absolute; background: #f6ecc8; clip-path: polygon(50% 0, 61% 36%, 100% 38%, 69% 60%, 80% 100%, 50% 76%, 20% 100%, 31% 60%, 0 38%, 39% 36%);
-    filter: drop-shadow(0 0 3px rgba(255, 236, 170, .9)); animation: twinkle 3s ease-in-out infinite alternate; }
-  #stars .moon { position: absolute; top: calc(var(--st) + 14px); left: 64%; width: 46px; height: 46px; border-radius: 50%;
-    background: radial-gradient(circle at 70% 38%, transparent 0 15px, #f7eccb 16px); filter: drop-shadow(0 0 10px rgba(255, 236, 180, .55)) drop-shadow(2px 3px 1px rgba(0, 0, 20, .4)); transform: rotate(-18deg); }
-  @media (max-width: 600px) { #stars .moon { top: calc(var(--st) + 70px); left: 44%; width: 38px; height: 38px; background: radial-gradient(circle at 70% 38%, transparent 0 12px, #f7eccb 13px); } }
-  @keyframes twinkle { from { opacity: .45; scale: .8; } to { opacity: 1; scale: 1.08; } }
-  @media (prefers-reduced-motion: reduce) { #stars b { animation: none; } }
+  #stars canvas { position: absolute; left: 0; top: 0; }
+  #stars.on .tw { animation: twinkle 2.8s ease-in-out infinite alternate; }
+  @keyframes twinkle { from { opacity: .35; } to { opacity: 1; } }
+  @media (prefers-reduced-motion: reduce) { #stars .tw { animation: none !important; } }
   #gear { top: var(--st); right: calc(var(--sr) + 58px); width: 48px; height: 48px; }
   #gear svg { width: 26px; height: 26px; }
   body.map #gear { opacity: 0; pointer-events: none; }
@@ -211,7 +208,7 @@
       <li>Drag the joystick to walk; push it to the rim to run. On a keyboard: WASD or arrows, Shift to run.</li>
       <li>Drag the page to swing the camera round him and up or down; double-tap to reset. Pinch or + / − to zoom.</li>
       <li>Near the cart, <i>Hop in</i> to drive it.</li>
-      <li>Golf: at any tee, <i>Play golf</i>. By the ball, tap <i>Hit</i>, then pull the joystick back (the ball goes the other way, the pull sets the power) and let go. The map shows where the ball lies.</li>
+      <li>Golf: at any tee, <i>Play golf</i>. By the ball, tap <i>Hit</i>, then pull the joystick back (the ball goes the other way, the pull sets the power) and let go. It aims at the flag; lean the pull a little to one side to fine-tune the aim, or slide back to the middle and let go to keep the new aim without hitting. On the green a full pull rolls the ball about twice as far as the hole. The map shows where the ball lies.</li>
       <li>Open the map (top left) and tap a spot, a place's name or the cart pin to go there.</li>
       <li>The sun / moon button (or N) turns day to night and back, through a sunset or a sunrise.</li>
       <li>Roads lead to the home, Bistro 9 and Mr.Tree's Studio. At home, <i>Bring family</i>. At the bistro, tap the waiter for a steak or the kitchen window for steam. At the gym, run on the free treadmill.</li>
